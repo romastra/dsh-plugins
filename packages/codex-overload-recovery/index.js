@@ -31,7 +31,7 @@ export function apply(ctx) {
       const inspectedProvider = diagnosis?.latestRequest?.provider;
       return {
         ...(diagnosis ? { session: { ...diagnosis, currentProviderRetryPolicy: inspectedProvider ? ctx.llm.providerRetryPolicy(inspectedProvider) : null } } : {}),
-        version: '1.0.0',
+        version: '1.1.1',
         active: true,
         classification: 'Known Codex overload: PI_AI_ERROR -> SERVER; all other failures unchanged',
         selected: selected ?? null,

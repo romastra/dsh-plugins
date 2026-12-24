@@ -122,7 +122,7 @@ export async function openConnection(server, signal) {
   const requestTimeout = server.requestTimeoutMs ?? 30000;
   const startupTimeout = server.startupTimeoutMs ?? 15000;
   const lifetime = new AbortController();
-  const client = new Client({ name: 'mcp-task-bridge', version: '1.0.0' }, {
+  const client = new Client({ name: 'mcp-task-bridge', version: '1.1.1' }, {
     enforceStrictCapabilities: true,
     // No sampling/elicitation handlers or reverse task requests are advertised.
     capabilities: { tasks: {} },

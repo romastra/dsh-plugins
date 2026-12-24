@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
               const touch = navigator.maxTouchPoints > 0;
               if (input?.touchOnly && !touch) throw new Error('not-touch-page');
               const entries = [...mounted];
-              return { version: '1.0.1', touch, mounted: entries.length,
+              return { version: '1.1.1', touch, mounted: entries.length,
                 withReading: entries.filter(entry => entry.hasReading).length,
                 docks: entries.filter(entry => Boolean(entry.dock)).length,
                 direct: entries.filter(({ node, dock }) => node.parentElement === dock).length,

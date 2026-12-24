@@ -1,8 +1,8 @@
 {
   "name": "@local/codex-native",
-  "version": "0.2.2-rc.5-catalog.1.replay.1.retry.1.ultrafast.1.compaction.1.recovery.1.cloud-default.1",
+  "version": "1.0.0-rc.2",
   "engines": {
-    "dsh": "0.2.2-rc.5"
+    "dsh": ">=0.3.0-rc.1 <0.4.0"
   },
   "private": true,
   "type": "module",
@@ -24,13 +24,15 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "REPAIR-VERIFICATION.md",
+    "TRANSPORT-VERIFICATION.md",
+    "STREAM-RECOVERY-VERIFICATION.md",
     "THIRD-PARTY-NOTICES.md",
-    "upstream-manifest.json",
-    "profile.example.yml"
+    "upstream-manifest.json"
   ],
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/ultrafast.test.mjs test/capability.test.mjs test/provider.test.mjs test/reported-tier.test.mjs test/policy.test.mjs test/evidence.test.mjs test/auth.test.mjs test/credentials.test.mjs test/scope.test.mjs test/usage.test.mjs test/snapshot-cache.test.mjs test/cache-retention.test.mjs test/metadata-fetch.test.mjs test/replay-generation.test.mjs test/compaction-quota.test.mjs test/compaction-quota-ui.test.mjs test/compact-triggers.test.mjs test/cloud-hardening.test.mjs test/cloud-provider.test.mjs test/reset-hardening.test.mjs test/quota-recovery-hardening.test.mjs test/upstream-quota-forecast.test.mjs test/upstream-quota-rate-interval.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "dsh": {
     "bundle": {

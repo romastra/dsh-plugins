@@ -1,16 +1,12 @@
 import * as nativeFs from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
-import { X509Certificate } from 'node:crypto';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isAdapterIpv4 } from './networks.mjs';
+import { isIpv4Address, isValidHostname } from './node.mjs';
 
-export const PORT = 63819;
 export const STATE_PATH = '/api/phone-access-settings/state';
-export const CA_PATH = '/api/phone-access-settings/ca';
-export const NETWORKS_PATH = '/api/phone-access-settings/networks';
-export const NETWORK_PATH = '/api/phone-access-settings/network';
-export const LIMITS = Object.freeze({ status: 16 * 1024, certificate: 64 * 1024, launchUrl: 4096, qr: 512 * 1024 });
+export const NODE_PATH = '/api/phone-access-settings/node';
+export const LIMITS = Object.freeze({ status: 16 * 1024, launchUrl: 4096, qr: 512 * 1024 });
 export const RESPONSE_HEADERS = Object.freeze({
   'Cache-Control': 'no-store, max-age=0',
   Pragma: 'no-cache',
@@ -19,14 +15,13 @@ export const RESPONSE_HEADERS = Object.freeze({
 });
 
 const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url));
-const PHASES = new Set(['starting', 'switching', 'ready', 'standby', 'disabled', 'error']);
-const FINGERPRINT = /^(?:[0-9a-f]{2}:){31}[0-9a-f]{2}$/i;
+const PHASES = new Set(['starting', 'ready', 'standby', 'error', 'disabled']);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const PNG_DATA_URL = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
 class FixedFailure extends Error {
-  constructor(code) { super(code); this.code = code; }
+  constructor(code, message = code) { super(message); this.code = code; }
 }
 const fail = code => { throw new FixedFailure(code); };
 const samePath = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
@@ -39,44 +34,51 @@ function date(value) {
   const time = Date.parse(value);
   return Number.isFinite(time) && new Date(time).toISOString() === value ? time : null;
 }
-function fingerprint(value) {
-  return typeof value === 'string' && FINGERPRINT.test(value) ? value.toUpperCase() : null;
+function validPort(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 65535 ? value : null;
+}
+function safeAlias(value) {
+  return typeof value === 'string' && value.trim() && value.length <= 1024 && !/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 }
 function empty(state = 'unavailable', errorCode = 'STATUS_UNAVAILABLE') {
   return {
-    state, origin: null, address: null, port: PORT, interfaceAlias: null,
-    leafNotAfter: null, caFingerprint: null, caNotAfter: null, caAvailable: false,
-    errorCode, launchUrl: null, qrDataUrl: null, updatedAt: null,
+    state, hostname: null, origin: null, resolvedAddress: null, interfaceAlias: null, port: null,
+    frontCertificateNotAfter: null, errorCode, launchUrl: null, qrDataUrl: null, updatedAt: null,
   };
 }
 function statusHeader(value, now) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 2 || !PHASES.has(value.phase)) fail('STATUS_INVALID');
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !PHASES.has(value.phase)) fail('STATUS_INVALID');
+  if (value.version !== 3) {
+    // A legacy (v2) status file means @local/dsh-phone-secure has not been
+    // updated to the status-v3 release yet; never misparse it as v3.
+    throw new FixedFailure('STATUS_INVALID', 'gateway status is not version 3; update @local/dsh-phone-secure to the current release');
+  }
+  if (!Number.isInteger(value.generation) || value.generation < 0) fail('STATUS_INVALID');
   const updated = date(value.updatedAt);
   if (updated === null || updated > now) fail('STATUS_INVALID');
   return updated;
 }
 function readyFields(status, now) {
-  if (status.port !== PORT || status.closing !== false || !fingerprint(status.caFingerprint256)) fail('STATUS_INVALID');
-  const network = status.network;
-  if (!network || typeof network !== 'object' || Array.isArray(network) || !isAdapterIpv4(network.address) ||
-      typeof network.kind !== 'string' || !network.kind.trim() || network.kind.length > 64 || /[\u0000-\u001f\u007f-\u009f]/.test(network.kind) || typeof network.interfaceGuid !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(network.interfaceGuid) ||
-      !Number.isInteger(network.interfaceIndex) || network.interfaceIndex < 1 || network.interfaceIndex > 2147483647 ||
-      !Number.isInteger(network.prefixLength) || network.prefixLength < 0 || network.prefixLength > 32 ||
-      typeof network.interfaceAlias !== 'string' || !network.interfaceAlias.trim() || network.interfaceAlias.length > 1024 ||
-      /[\u0000-\u001f\u007f-\u009f]/u.test(network.interfaceAlias)) fail('STATUS_INVALID');
-  const expectedOrigin = `https://${network.address}:${PORT}`;
+  if (!isValidHostname(status.hostname)) fail('STATUS_INVALID');
+  const hostname = status.hostname;
+  const expectedOrigin = `https://${hostname}`;
   if (status.origin !== expectedOrigin) fail('STATUS_INVALID');
   let url;
   try { url = new URL(status.origin); } catch { fail('STATUS_INVALID'); }
-  if (url.protocol !== 'https:' || url.hostname !== network.address || url.port !== String(PORT) ||
+  if (url.protocol !== 'https:' || url.hostname !== hostname || url.port !== '' ||
       url.origin !== status.origin || url.username || url.password || url.search || url.hash || url.pathname !== '/') fail('STATUS_INVALID');
-  const expires = date(status.certificateNotAfter);
-  if (expires === null) fail('STATUS_INVALID');
-  if (expires <= now) fail('CERTIFICATE_EXPIRED');
+  if (!isIpv4Address(status.resolvedAddress)) fail('STATUS_INVALID');
+  if (!safeAlias(status.interfaceAlias)) fail('STATUS_INVALID');
+  let frontCertificateNotAfter = null;
+  if (status.frontCertificateNotAfter !== null && status.frontCertificateNotAfter !== undefined) {
+    const expires = date(status.frontCertificateNotAfter);
+    if (expires === null) fail('STATUS_INVALID');
+    if (expires <= now) fail('CERTIFICATE_EXPIRED');
+    frontCertificateNotAfter = status.frontCertificateNotAfter;
+  }
   return {
-    origin: expectedOrigin, address: network.address, interfaceAlias: network.interfaceAlias,
-    leafNotAfter: status.certificateNotAfter,
+    origin: expectedOrigin, hostname, resolvedAddress: status.resolvedAddress,
+    interfaceAlias: status.interfaceAlias, frontCertificateNotAfter,
   };
 }
 async function nativeQr(launchUrl) {
@@ -96,9 +98,9 @@ function checkLaunch(value, origin) {
  * No gateway imports, credential store, persistence, or timers.
  */
 export function createPhoneAccessSettings({ connection, config, dependencies = {} }) {
-  if (!config || typeof config.outputDir !== 'string' || !isAbsolute(config.outputDir) ||
+  if (!config || typeof config.outputDir !== 'string' || !config.outputDir ||
       (process.platform === 'win32' && !/^[a-z]:[\\/]/i.test(config.outputDir)) ||
-      (config.port !== undefined && config.port !== PORT)) fail('SETTINGS_CONFIG_INVALID');
+      !isAbsolute(config.outputDir)) fail('SETTINGS_CONFIG_INVALID');
   const outputDir = resolve(config.outputDir);
   const packageDir = resolve(dependencies.packageDir ?? PACKAGE_DIR);
   if (inside(outputDir, packageDir)) fail('SETTINGS_CONFIG_INVALID');
@@ -106,15 +108,24 @@ export function createPhoneAccessSettings({ connection, config, dependencies = {
   const now = dependencies.now ?? Date.now;
   const processStartedAt = dependencies.processStartedAt ?? Date.now() - process.uptime() * 1000;
   const renderQr = dependencies.renderQr ?? nativeQr;
+  // DSH 0.3.0 moved launch-token minting out of `ctx.connection`: the token
+  // provider now answers the `webserver/entry-url` event. The apply() half
+  // supplies that adapter; the legacy direct call remains for older hosts.
+  const authenticatedUrl = dependencies.authenticatedUrl ?? (url => connection.authenticatedUrl(url));
   const getGateway = dependencies.getGateway;
   const isApplying = dependencies.isApplying ?? (() => false);
+  function liveGateway() {
+    try { return getGateway?.(); }
+    catch { return undefined; }
+  }
   function liveMatches(status, gateway, generation) {
     if (!getGateway) return true; // Standalone read-only facade/test compatibility.
-    if (isApplying() || !gateway || getGateway() !== gateway) return false;
-    const live = gateway.status();
-    return live.phase === 'ready' && live.generation === generation && live.origin === status.origin &&
-      live.network?.interfaceGuid === status.network?.interfaceGuid && live.network?.address === status.network?.address &&
-      live.network?.prefixLength === status.network?.prefixLength;
+    if (isApplying() || !gateway || liveGateway() !== gateway) return false;
+    let live;
+    try { live = gateway.status(); }
+    catch { return false; }
+    return live?.phase === 'ready' && live.generation === generation && live.hostname === status.hostname &&
+      live.origin === status.origin && live.resolvedAddress === status.resolvedAddress;
   }
   if (!Number.isFinite(processStartedAt)) fail('SETTINGS_CONFIG_INVALID');
   let closed = false;
@@ -167,87 +178,54 @@ export function createPhoneAccessSettings({ connection, config, dependencies = {
     }
     try { return JSON.parse(UTF8.decode(bytes)); } catch { fail('STATUS_INVALID'); }
   }
-  async function publicCertificate(status, at) {
-    const expected = fingerprint(status?.caFingerprint256);
-    if (!expected) return { ok: false, errorCode: 'CA_UNAVAILABLE' };
-    let bytes;
-    try { bytes = await readPublicFile('phone-root-ca.cer', LIMITS.certificate); }
-    catch (error) {
-      if (error?.code === 'SETTINGS_CLOSED') throw error;
-      return { ok: false, errorCode: error?.code === 'FILE_INVALID' ? 'CA_INVALID' : 'CA_UNAVAILABLE' };
-    }
-    try {
-      const cert = new X509Certificate(bytes);
-      const validFrom = Date.parse(cert.validFrom);
-      const validTo = Date.parse(cert.validTo);
-      if (!Buffer.from(cert.raw).equals(bytes) || !cert.ca || cert.subject !== cert.issuer || !cert.verify(cert.publicKey) ||
-          fingerprint(cert.fingerprint256) !== expected || !Number.isFinite(validFrom) || !Number.isFinite(validTo) || validFrom > at || validTo <= at) {
-        return { ok: false, errorCode: 'CA_INVALID' };
-      }
-      return { ok: true, bytes, caFingerprint: expected, caNotAfter: new Date(validTo).toISOString() };
-    } catch { return { ok: false, errorCode: 'CA_INVALID' }; }
-  }
   return Object.freeze({
     snapshot() {
       return owned(async () => {
         let result = empty();
         try {
           requireOpen();
-          const gateway = getGateway?.();
-          const live = gateway?.status();
+          const gateway = liveGateway();
+          let live;
+          try { live = gateway?.status(); }
+          catch { live = undefined; }
           const status = await readStatus();
           const at = now();
           const updated = statusHeader(status, at);
           result.updatedAt = status.updatedAt;
-          const ca = await publicCertificate(status, at);
+          result.port = validPort(status.port);
+          if (isValidHostname(status.hostname)) {
+            result.hostname = status.hostname;
+            result.origin = `https://${status.hostname}`;
+          }
           requireOpen();
-          if (ca.ok) Object.assign(result, { caFingerprint: ca.caFingerprint, caNotAfter: ca.caNotAfter, caAvailable: true });
           if (updated < processStartedAt) return Object.freeze({ ...result, errorCode: 'STATUS_STALE' });
           if (getGateway && (status.phase === 'ready' || !gateway || isApplying()) && !liveMatches(status, gateway, live?.generation)) {
-            const changing = isApplying() || ['starting', 'switching'].includes(live?.phase);
+            const changing = isApplying() || live?.phase === 'starting';
             return Object.freeze({ ...result, state: changing ? 'starting' : 'inactive',
-              errorCode: changing ? 'GATEWAY_STARTING' : 'GATEWAY_INACTIVE' });
+              errorCode: changing ? 'GATEWAY_STARTING' : 'GATEWAY_INACTIVE', launchUrl: null, qrDataUrl: null });
           }
           if (status.phase !== 'ready') {
             const [state, errorCode] = status.phase === 'error' ? ['error', 'GATEWAY_ERROR'] :
-              ['starting', 'switching'].includes(status.phase) ? ['starting', 'GATEWAY_STARTING'] : ['inactive', 'GATEWAY_INACTIVE'];
+              status.phase === 'starting' ? ['starting', 'GATEWAY_STARTING'] : ['inactive', 'GATEWAY_INACTIVE'];
             return Object.freeze({ ...result, state, errorCode });
           }
           Object.assign(result, readyFields(status, at));
-          if (!ca.ok) fail(ca.errorCode);
-          if (Date.parse(result.leafNotAfter) > Date.parse(ca.caNotAfter)) fail('STATUS_INVALID');
           let launchUrl;
-          try { launchUrl = checkLaunch(connection.authenticatedUrl(result.origin + '/'), result.origin); }
+          try { launchUrl = checkLaunch(authenticatedUrl(result.origin + '/'), result.origin); }
           catch { fail('LAUNCH_UNAVAILABLE'); }
           let qrDataUrl;
           try { qrDataUrl = await renderQr(launchUrl); } catch { fail('QR_UNAVAILABLE'); }
           if (typeof qrDataUrl !== 'string' || qrDataUrl.length > LIMITS.qr || !PNG_DATA_URL.test(qrDataUrl)) fail('QR_UNAVAILABLE');
           requireOpen();
           if (!liveMatches(status, gateway, live?.generation)) {
-            return Object.freeze({ ...empty('starting', 'GATEWAY_STARTING'),
-              caFingerprint: result.caFingerprint, caNotAfter: result.caNotAfter, caAvailable: result.caAvailable });
+            return Object.freeze({ ...result, state: 'starting', errorCode: 'GATEWAY_STARTING', launchUrl: null, qrDataUrl: null });
           }
           return Object.freeze({ ...result, state: 'ready', errorCode: null, launchUrl, qrDataUrl });
         } catch (error) {
           if (closed) return Object.freeze(empty('unavailable', 'SETTINGS_CLOSED'));
-          const codes = new Set(['STATUS_INVALID', 'STATUS_UNAVAILABLE', 'CERTIFICATE_EXPIRED', 'CA_INVALID', 'CA_UNAVAILABLE', 'LAUNCH_UNAVAILABLE', 'QR_UNAVAILABLE']);
+          const codes = new Set(['STATUS_INVALID', 'STATUS_UNAVAILABLE', 'CERTIFICATE_EXPIRED', 'LAUNCH_UNAVAILABLE', 'QR_UNAVAILABLE']);
           const code = codes.has(error?.code) ? error.code : 'INTERNAL_ERROR';
           return Object.freeze({ ...result, state: code === 'STATUS_UNAVAILABLE' ? 'unavailable' : 'error', errorCode: code, launchUrl: null, qrDataUrl: null });
-        }
-      });
-    },
-    certificate() {
-      return owned(async () => {
-        try {
-          requireOpen();
-          const status = await readStatus();
-          const at = now();
-          statusHeader(status, at);
-          const ca = await publicCertificate(status, at);
-          requireOpen();
-          return ca.ok ? { ok: true, bytes: ca.bytes } : { ok: false, errorCode: ca.errorCode };
-        } catch (error) {
-          return { ok: false, errorCode: closed ? 'SETTINGS_CLOSED' : 'CA_UNAVAILABLE' };
         }
       });
     },
@@ -263,16 +241,19 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), {
 });
 
 /** Exact native Connection routes only; no public WebServer route or independent authentication. */
-export function createPhoneAccessSettingsRoutes(connection, facade, networks, { getCarrierOrigin } = {}) {
+export function createPhoneAccessSettingsRoutes(connection, facade, nodes, { getCarrierOrigin } = {}) {
   function admitBrowser(request, path, method = 'GET') {
     // Core admits the /api request and checks owner before invoking an exact route.
-    // Re-admission narrows that owner to the native browser Peer: API owner credentials
-    // must never be upgraded to the browser's reusable launch token.
+    // DSH 0.3.x admits a Web browser or Desktop session through its own provider:
+    // `admission.peer` is that provider's owner Peer, never `connection.browserPeer`
+    // (reserved for trusted in-process calls). Re-admission re-checks the trusted
+    // request source and provider credentials; the owner gate matches DSH core's
+    // own owner-only operations (for example Remote QR/login invitations).
     let admission;
     try { admission = connection.admit({ headers: request.headers }); }
     catch { return json({ errorCode: 'FORBIDDEN' }, 403); }
     if ('rejection' in admission) return json({ errorCode: admission.rejection === 401 ? 'AUTH_REQUIRED' : 'FORBIDDEN' }, admission.rejection === 401 ? 401 : 403);
-    if (admission.peer.id !== connection.browserPeer.id || admission.peer.principal.kind !== 'owner' || admission.peer.signal.aborted) return json({ errorCode: 'FORBIDDEN' }, 403);
+    if (admission.peer.principal.kind !== 'owner' || admission.peer.signal.aborted) return json({ errorCode: 'FORBIDDEN' }, 403);
     if (request.method !== method) return json({ errorCode: 'METHOD_NOT_ALLOWED' }, 405);
     let url;
     try { url = new URL(request.url); } catch { return json({ errorCode: 'REQUEST_INVALID' }, 400); }
@@ -317,39 +298,11 @@ export function createPhoneAccessSettingsRoutes(connection, facade, networks, { 
         } catch { return json({ errorCode: 'INTERNAL_ERROR' }, 503); }
       },
     },
-    {
-      path: CA_PATH, methods: ['GET'], requestBody: 'buffered',
-      async fetch(request) {
-        const rejection = admitBrowser(request, CA_PATH);
-        if (rejection) return rejection;
-        try {
-          const result = await facade.certificate();
-          const lateRejection = admitBrowser(request, CA_PATH);
-          if (lateRejection) return lateRejection;
-          if (!result.ok) return json({ errorCode: result.errorCode }, result.errorCode === 'CA_UNAVAILABLE' ? 404 : 503);
-          return new Response(new Uint8Array(result.bytes), {
-            status: 200,
-            headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/pkix-cert', 'Content-Disposition': 'attachment; filename="phone-root-ca.cer"' },
-          });
-        } catch { return json({ errorCode: 'INTERNAL_ERROR' }, 503); }
-      },
-    },
-    ...(networks ? [
+    ...(nodes ? [
       {
-        path: NETWORKS_PATH, methods: ['GET'], requestBody: 'buffered',
+        path: NODE_PATH, methods: ['POST'], requestBody: 'streaming',
         async fetch(request) {
-          const rejection = admitBrowser(request, NETWORKS_PATH);
-          if (rejection) return rejection;
-          try {
-            const result = await networks.networks();
-            return admitBrowser(request, NETWORKS_PATH) ?? json(result);
-          } catch { return json({ errorCode: 'NETWORK_QUERY_FAILED' }, 503); }
-        },
-      },
-      {
-        path: NETWORK_PATH, methods: ['POST'], requestBody: 'streaming',
-        async fetch(request) {
-          const rejection = admitBrowser(request, NETWORK_PATH, 'POST');
+          const rejection = admitBrowser(request, NODE_PATH, 'POST');
           if (rejection) return rejection;
           // Enforce a small streaming read even if Content-Length was omitted
           // or lied about. Do not materialize a general request body as text.
@@ -371,15 +324,14 @@ export function createPhoneAccessSettingsRoutes(connection, facade, networks, { 
             try { input = JSON.parse(UTF8.decode(Buffer.concat(chunks))); }
             catch { return json({ errorCode: 'REQUEST_INVALID' }, 400); }
             if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 1 ||
-                typeof input.interfaceGuid !== 'string' || (input.interfaceGuid !== '' &&
-                !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.interfaceGuid))) {
-              return json({ errorCode: 'NETWORK_SELECTION_INVALID' }, 400);
+                typeof input.hostname !== 'string') {
+              return json({ errorCode: 'HOSTNAME_INVALID' }, 400);
             }
-            const beforeCommit = admitBrowser(request, NETWORK_PATH, 'POST');
+            const beforeCommit = admitBrowser(request, NODE_PATH, 'POST');
             if (beforeCommit) return beforeCommit;
-            const result = await networks.selectNetwork(input.interfaceGuid, { signal: request.signal });
-            return admitBrowser(request, NETWORK_PATH, 'POST') ?? json(result, result.errorCode === 'NETWORK_SELECTION_BUSY' ? 409 : 200);
-          } catch { return json({ errorCode: 'GATEWAY_SETUP_FAILED' }, 503); }
+            const result = await nodes.setHostname(input.hostname, { signal: request.signal });
+            return admitBrowser(request, NODE_PATH, 'POST') ?? json(result, result.errorCode === 'NODE_SELECTION_BUSY' ? 409 : 200);
+          } catch { return json({ errorCode: 'NODE_SELECTION_SAVE_FAILED' }, 503); }
           finally { reader?.releaseLock(); }
         },
       },

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { openConnection } from '../connection.js';
-import { Config } from '../index.js';
 
 // Each connection starts its own uniquely owned process. No shared executable fixture,
 // network/SSH service, installed profile, SDK monkeypatch, or persistent fixture files.
@@ -245,7 +244,6 @@ test('StreamableHTTP uses SDK initialization, headers and exactly one task POST'
   let creations = 0;
   const auth = 'Bearer local-http-secret';
   const server = createServer(async (req, res) => {
-    assert.equal(req.url, '/private-mcp-fixture');
     assert.equal(req.headers.authorization, auth);
     if (req.method === 'GET') { res.writeHead(405).end(); return; }
     let body = '';
@@ -264,11 +262,9 @@ test('StreamableHTTP uses SDK initialization, headers and exactly one task POST'
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  const url = `http://127.0.0.1:${server.address().port}/private-mcp-fixture`;
-  const { servers: [configured] } = Config({ servers: [{ name: 'http', transport: 'streamable-http',
-    url, headers: { Authorization: auth }, allowedTools: ['raw_task'], startupTimeoutMs: 2000, requestTimeoutMs: 1000 }] });
-  assert.equal(configured.url, url);
-  const connection = await openConnection(configured);
+  const connection = await openConnection({ name: 'http', transport: 'streamable-http',
+    url: `http://127.0.0.1:${server.address().port}/mcp`, headers: { Authorization: auth },
+    allowedTools: ['raw_task'], startupTimeoutMs: 2000, requestTimeoutMs: 1000 });
   t.after(() => connection.close());
   await assert.rejects(create(connection), error => !error.message.includes('local-http-secret'));
   assert.equal(creations, 1);

@@ -1,41 +1,22 @@
 {
   "name": "@local/session-log-project",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Download a session log together with its project directory in one ZIP.",
   "license": "MIT",
-  "engines": {
-    "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
-  },
+  "engines": { "dsh": ">=0.3.0-rc.1 <0.4.0" },
   "exports": {
     ".": "./host-runtime.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": [
-    "index.js",
-    "host-runtime.js",
-    "service.js",
-    "archive.js",
-    "client.js",
-    "vendor",
-    "cordis.patch.yml",
-    "locale/*.json",
-    "icon.svg",
-    "README.md"
-  ],
-  "dependencies": {
-    "buffer-crc32": "1.0.0"
-  },
-  "scripts": {
-    "test": "node test/run.cjs"
-  },
+  "files": ["index.js", "host-runtime.js", "service.js", "archive.js", "client.js", "vendor", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "dependencies": { "buffer-crc32": "1.0.0" },
+  "scripts": { "test": "node test/run.cjs" },
   "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
+    "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
       "platform": "web",
       "immediately": true,

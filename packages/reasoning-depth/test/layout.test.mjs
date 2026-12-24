@@ -16,7 +16,7 @@ test('white high-contrast stops and thumb keep blue outlines', () => {
 test('blank-session slider uses shared directory and a separate Hero contribution', () => {
   assert.match(source, /function HeroDock\(props\)/);
   assert.match(source, /session\.blank && !session\.removed && session\.subagent === null/);
-  assert.match(source, /id: 'reasoning-depth-hero-1\.0\.6'/);
+  assert.match(source, /id: 'reasoning-depth-hero-1\.1\.0'/);
   assert.match(source, /className: 'rds-hero'[^\n]*h\(Dock, props\)/);
   assert.match(source, /\.rds-hero \{ order:100;/);
   assert.match(source, /:has\(\[data-composer-dock\] \.rds-wrap\) > \.rds-hero \{ display:none; \}/);

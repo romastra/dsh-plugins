@@ -32,7 +32,7 @@ export function createIdentityService({ table, activatedAt, session, random = ra
     void next.finally(() => { if (tails.get(id) === next) tails.delete(id); }).catch(() => {});
     return next;
   }
-  async function replace(id, { contrast = false, expectedSalt, expectedGeneration, expectedVariant, signal } = {}) {
+  async function replace(id, { contrast = false, initial = false, expectedSalt, expectedGeneration, expectedVariant, signal } = {}) {
     validate(id);
     const current = table.get(id);
     // Compare with the image the caller actually saw, not an unseen concurrent reroll.
@@ -42,11 +42,16 @@ export function createIdentityService({ table, activatedAt, session, random = ra
         || (expectedGeneration !== undefined && expectedGeneration !== generation)
         || (expectedVariant !== undefined && expectedVariant !== (current?.variant ?? LEGACY_VARIANT))) throw new Error('Chat image already changed; refresh and try again');
     const shouldAbort = () => disposed || signal?.aborted || !session(id);
-    const salt = contrast ? await selectImageSalt({ sessionId: id, previousSalt: current?.salt ?? null, previousVariant: current?.variant ?? LEGACY_VARIANT, nextVariant: PARAMETRIC_VARIANT, random, shouldAbort }) : random();
+    // A brand-new chat starts with the fractal-enabled parametric variant, just
+    // like an explicit first change; the same accepted-candidate rules apply.
+    const selecting = contrast || initial;
+    const salt = selecting
+      ? await selectImageSalt({ sessionId: id, previousSalt: current?.salt ?? null, previousVariant: current?.variant ?? LEGACY_VARIANT, nextVariant: PARAMETRIC_VARIANT, random, shouldAbort })
+      : random();
     // A faulty entropy source must not report a successful no-op.
     if (!imageSaltValid(salt) || salt === current?.salt) throw new Error('Could not generate a new image salt');
     if (shouldAbort()) throw new Error('Chat image change cancelled or unloaded');
-    const record = { salt, revision: (current?.revision ?? 0) + 1, ...(contrast ? { variant: PARAMETRIC_VARIANT } : {}) };
+    const record = { salt, revision: (current?.revision ?? 0) + 1, ...(selecting ? { variant: PARAMETRIC_VARIANT } : {}) };
     await table.put(id, record); // Publish only after the durable commit.
     changed();
     return { sessionId: id, ...record, variant: record.variant ?? LEGACY_VARIANT, generation, catalogRevision: revision, regenerationPolicy: IMAGE_REGENERATION_POLICY };
@@ -58,9 +63,10 @@ export function createIdentityService({ table, activatedAt, session, random = ra
       validate(id);
       return serial(id, async () => {
         const existing = table.get(id);
-        // Existing chats retain their recognizable legacy image until a click.
+        // Existing chats retain their recognizable image until a click. Only a
+        // brand-new chat starts with the fractal-enabled parametric artwork.
         if (existing || (session(id)?.header.createdAt ?? 0) < activatedAt) return read(id);
-        return replace(id);
+        return replace(id, { initial: true });
       });
     },
     regenerate(id, options = {}) { validate(id); return serial(id, () => replace(id, { ...options, contrast: true })); },
@@ -102,11 +108,22 @@ export async function installIdentityHost(ctx, { valueSchema, globalSchema, now 
     try { await service.ensure(agent.id); }
     catch (error) { ctx.logger.warn('chat-switcher: image salt could not be saved: %s', error.message); }
   });
-  for (const session of ctx.sessions.list()) await service.ensure(session.id);
+  // A blank new chat is visible before its first agent exists. Cover that early
+  // surface too; ensure is idempotent and serialized, so agent/created reuses it.
+  // `session/created` is a synchronous emit: a synchronous listener throw would
+  // veto the native creation, so even validation runs after the event returns.
+  ctx.on('session/created', session => Promise.resolve()
+    .then(() => service.ensure(session?.id))
+    .catch(error => ctx.logger.warn('chat-switcher: image salt could not be saved: %s', error.message)));
+  for (const session of ctx.sessions.list()) {
+    // One cosmetic failure must not block activation of the whole plugin.
+    try { await service.ensure(session.id); }
+    catch (error) { ctx.logger.warn('chat-switcher: image salt could not be saved: %s', error.message); }
+  }
 
   ctx.effect(() => ctx.tools.register({
     name: 'chat_image',
-    description: 'Read or regenerate this chat’s identifying mosaic. Explicit regeneration toggles the fractal-presence parameter, changes every shared active image parameter and palette position, and persists only an accepted salt/variant. Fractal-enabled images have bounded hybrid fills inside the large polygons; old images stay unchanged until regeneration. Messages and draft stay unchanged.',
+    description: 'Read or regenerate this chat’s identifying mosaic. A new chat starts with the fractal-enabled parametric variant. Explicit regeneration toggles the fractal-presence parameter, changes every shared active image parameter and palette position, and persists only an accepted salt/variant. Fractal-enabled images have bounded hybrid fills inside the large polygons; existing images stay unchanged until regeneration. Messages and draft stay unchanged.',
     parameters: { type: 'object', properties: { action: { type: 'string', enum: ['get', 'regenerate'] } }, required: ['action'], additionalProperties: false },
     output: {
       schema: { type: 'object', properties: { sessionId: { type: 'string' }, salt: { oneOf: [{ type: 'string' }, { type: 'null' }] }, revision: { type: 'integer' }, variant: { type: 'string', enum: [LEGACY_VARIANT, HYBRID_VARIANT, PARAMETRIC_VARIANT] }, generation: { type: 'string' }, catalogRevision: { type: 'integer' }, regenerationPolicy: { type: 'string', const: IMAGE_REGENERATION_POLICY } }, required: ['sessionId', 'salt', 'revision', 'generation', 'catalogRevision'] },

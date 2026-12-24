@@ -712,7 +712,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'configForms', 'uiSession', 'connection'],
+      inject: ['slots', 'locale', 'configForms', 'uiSession', 'uiSession.sessionStatus', 'connection'],
       createNotifier,
       registerAttentionBridge,
       createCompletionReceiver,

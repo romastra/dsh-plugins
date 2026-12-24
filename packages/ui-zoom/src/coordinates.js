@@ -1,21 +1,24 @@
-/** Version-bounded compatibility with the SHIPPED DSH 0.2.2-rc.3 primitives.
+/** Version-bounded compatibility with the SHIPPED DSH 0.3.0-rc.1 primitives.
+ * Fingerprints are the exact CSS-module class names emitted by the shipped
+ * @deepseek-ai/dsh-client-ui-primitives 0.3.0-rc.1 lib/client.js:
+ * HoverCard kxABTG_*, Tooltip GmDIwq_*, Menu hRNjzW_*, MenuSurface _62tZbq_*.
  * Positioning boxes use viewport CSS pixels; visible children retain root zoom.
  * No browser prototypes, native actions, React trees or module exports are patched.
  */
-export const FLOATING_CONTRACT = 'dsh-0.2.2-rc.3/viewport-v1';
+export const FLOATING_CONTRACT = 'dsh-0.3.0-rc.1/viewport-v1';
 export const FLOATING = Object.freeze({
-  hover: '._portal_l6gf9_95>._card_l6gf9_9',
-  bridge: '._portal_l6gf9_95>._bridge_l6gf9_99',
-  tooltip: '._bubble_gm1ra_1',
-  menu: '._portal_70kcw_43._surface_1w4el_1',
-  submenu: '._submenu_70kcw_8._surface_1w4el_1',
-  backing: 'body>._backing_1w4el_2',
-  point: '._root_70kcw_1[style*="anchor-name:"][style*="position: fixed"]:not(:has(>._list_70kcw_7))',
+  hover: '.kxABTG_portal>.kxABTG_card',
+  bridge: '.kxABTG_portal>.kxABTG_bridge',
+  tooltip: '.GmDIwq_bubble',
+  menu: '.hRNjzW_portal._62tZbq_surface',
+  submenu: '.hRNjzW_submenu._62tZbq_surface',
+  backing: 'body>._62tZbq_backing',
+  point: '.hRNjzW_root[style*="anchor-name:"][style*="position: fixed"]:not(:has(>.hRNjzW_list))',
 });
 const FZ = 'var(--dsh-ui-zoom-factor,1)';
 const FI = 'var(--dsh-ui-zoom-inverse,1)';
 const MENU_BOXES = `${FLOATING.menu},${FLOATING.submenu}`;
-const MENU_CHILDREN = ':not(._material_1w4el_21):not(._submenuAnchor_70kcw_370)';
+const MENU_CHILDREN = ':not(._62tZbq_material):not(.hRNjzW_submenuAnchor)';
 const MENU_LEASE = 'data-ui-zoom-menu-anchor';
 const MENU_PREFIX = '--dsh-ui-zoom-menu-';
 
@@ -26,28 +29,28 @@ ${FLOATING.point}{zoom:${FI}}
 ${FLOATING.hover}{zoom:${FI};width:calc(244px * ${FZ});max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:calc(12px * ${FZ}) calc(16px * ${FZ});border-radius:calc(var(--dsw-radius-lg) * ${FZ});overflow:auto}
 ${FLOATING.hover}>*{zoom:${FZ}}
 ${FLOATING.hover}:not(:has(>*)){font-size:calc(1em * ${FZ});line-height:calc(1lh * ${FZ})}
-${FLOATING.hover}._preview_l6gf9_51{padding:0}
-${FLOATING.hover}._media_l6gf9_79{padding:calc(8px * ${FZ})}
-${FLOATING.hover}._fitContent_l6gf9_91{width:max-content}
+${FLOATING.hover}.kxABTG_preview{padding:0}
+${FLOATING.hover}.kxABTG_media{padding:calc(8px * ${FZ})}
+${FLOATING.hover}.kxABTG_fitContent{width:max-content}
 ${FLOATING.bridge}{zoom:${FI}}
 /* Tooltip's native ResizeObserver measures this same viewport-unit box. */
 ${FLOATING.tooltip}{zoom:${FI};padding:calc(3px * ${FZ}) calc(7px * ${FZ});gap:calc(8px * ${FZ});border-radius:calc(var(--dsw-radius-sm) * ${FZ})}
 ${FLOATING.tooltip}>*{zoom:${FZ}}
 ${FLOATING.tooltip}[data-has-shortcut]{padding-inline-end:calc(5px * ${FZ})}
-${FLOATING.tooltip}[data-has-shortcut]:not(:has(._label_gm1ra_31)){padding:calc(3px * ${FZ})}
+${FLOATING.tooltip}[data-has-shortcut]:not(:has(.GmDIwq_label)){padding:calc(3px * ${FZ})}
 /* Fixed menus AND submenus share the same units, including native row-offset,
  * offsetWidth/Height, available-space decisions and anchored max-height. */
 ${MENU_BOXES}{zoom:${FI};padding:calc(4px * ${FZ});border-radius:calc(var(--dsw-radius-lg) * ${FZ});max-width:min(calc(360px * ${FZ}),calc(100vw - 24px))}
 ${FLOATING.menu}{min-width:min(calc(144px * ${FZ}),calc(100vw - 24px))}
 ${FLOATING.submenu}{min-width:min(calc(163px * ${FZ}),calc(100vw - 24px))}
-${FLOATING.menu}._compactList_70kcw_218,${FLOATING.submenu}._compactList_70kcw_218{min-width:min(calc(156px * ${FZ}),calc(100vw - 24px));padding:calc(4px * ${FZ})}
+${FLOATING.menu}.hRNjzW_compactList,${FLOATING.submenu}.hRNjzW_compactList{min-width:min(calc(156px * ${FZ}),calc(100vw - 24px));padding:calc(4px * ${FZ})}
 /* Preserve explicit width-matching and native page-mode semantics after base rules. */
 ${FLOATING.menu}[data-match-anchor-width]{min-width:min(anchor-size(width),calc(100vw - 24px))}
 ${FLOATING.submenu}[data-submenu-layout=page]{min-width:min(anchor-size(width),calc(100vw - 24px));max-width:calc(100vw - 24px)}
 ${FLOATING.menu}>${MENU_CHILDREN},${FLOATING.submenu}>${MENU_CHILDREN}{zoom:${FZ}}
 /* Material and geometric submenu anchors deliberately do NOT get child zoom. */
 ${FLOATING.backing}{zoom:${FI};border-radius:calc(var(--dsw-radius-lg) * ${FZ})}
-${FLOATING.menu}._compact_1w4el_6,${FLOATING.submenu}._compact_1w4el_6,${FLOATING.backing}._compact_1w4el_6{border-radius:calc(var(--dsw-radius-md) * ${FZ})}
+${FLOATING.menu}._62tZbq_compact,${FLOATING.submenu}._62tZbq_compact,${FLOATING.backing}._62tZbq_compact{border-radius:calc(var(--dsw-radius-md) * ${FZ})}
 `;
 
 /** Attribute-string escaping, not a selector/identifier guessed from user text. */

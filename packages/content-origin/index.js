@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { existsSync } from 'node:fs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const PYTHON = path.join(ROOT, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const WORKER = path.join(ROOT, 'worker.py');
 const MAX_BYTES = 32 * 1024 * 1024;
 const MAX_TEXT = 200000;
@@ -19,20 +19,16 @@ const imageReference = {
   }, required: ['attachmentId', 'mediaType', 'bytes', 'width', 'height'], additionalProperties: false,
 };
 
-export function apply(ctx, config = {}) {
-  const dataDir = config.dataDir;
-  if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new Error('Configured content-origin dataDir must be an absolute local path');
-  const python = path.join(dataDir, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+export function apply(ctx) {
   const active = new Set();
   let disposed = false;
   async function run(request, signal) {
     if (disposed) throw new Error('Content checker is unloaded');
     if (active.size >= 2) throw new Error('Content checker is busy; at most two checks may run concurrently');
-    if (!existsSync(python)) throw new Error('Content origin runtime is not prepared. See setup in the bundle README.');
     const deadline = AbortSignal.timeout(90000);
     const effective = signal ? AbortSignal.any([signal, deadline]) : deadline;
     const handle = ctx.subprocess.spawn({
-      argv: [python, '-I', '-B', WORKER, dataDir], cwd: dataDir, graceMs: 1000, signal: effective,
+      argv: [PYTHON, '-I', '-B', WORKER], cwd: ROOT, graceMs: 1000, signal: effective,
       // Fixed code and JSON-only stdin: no user-selected executable, arguments or network.
       stdio: { stdin: { data: JSON.stringify(request) }, stdout: { maxBytes: 128 * 1024 }, stderr: { maxBytes: 16 * 1024 } },
       env: { PYTHONUTF8: '1', ORT_DISABLE_TELEMETRY: '1', HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1' },

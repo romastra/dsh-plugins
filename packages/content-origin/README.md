@@ -30,6 +30,22 @@ Worker не загружает проверяемые файлы/тексты в
 
 ## Установка и разработка
 
-В репозитории нет venv, весов и старых списков доверия. Установите bundle из Discover. Чтобы подготовить runtime, из клона перейдите в `packages/content-origin` и выберите каталог данных `<data-dir>` — по умолчанию `content-origin` внутри DSH Home. Запустите `python -m venv "<data-dir>/.venv"`, а затем Python из этого venv с `-m pip install --only-binary=:all: -r requirements.lock.txt`. Выполните `python setup_assets.py --data-dir "<абсолютный data-dir>"`: установка использует закреплённые SHA-256 моделей и свежий публичный trust snapshot. Не размещайте данные в пакете. Проверьте `content_origin_info` в DSH.
+Это локальная, непубликуемая сборка: Plugin Manager ссылается на данную папку. Нельзя удалять её, `.venv` или `models`, пока плагин нужен. Сначала `python -m venv .venv`, затем `.venv/Scripts/python -m pip install --only-binary=:all: -r requirements.lock.txt`; `python setup_assets.py` скачивает закреплённые модели и публичные списки доверия. Установка DSH — только `plugin_manager install_bundle` с абсолютным путём папки. При удалении через Plugin Manager остальные плагины не затрагиваются.
 
 Для этой машины пакетам перед установкой проверены SHA-256 wheel из PyPI JSON; локальный реестр — `wheels.lock.json`. При разработке добавлено два инструмента и короткая секция поведения: 2286 UTF-8 bytes в схемах и тексте (примерно 572 токена; точная токенизация зависит от модели, до установки плагин добавлял 0). Лицензии и источники — `THIRD_PARTY.md`. Иконка оригинальная, создана для этого плагина (MIT).
+
+## DSH 0.3.0
+
+Версия 1.1.0 объявляет DSH **0.3.0-rc.1**; поле `engines.dsh` раньше не задавалось, после приёмки — `^0.3.0`. Код, модели и SHA-пины не менялись.
+
+**Что изменилось в DSH 0.3.0.** Контракт `ctx.tools.register` сохранён (`output: { schema, render }`); `systemPrompt.section` получил секционную семантику (повторные имена — nearest scope/latest live); `ToolDefinition.environment` переименован в `host` (плагин это поле не использует); `ctx.subprocess`, `ctx.fs`, `ctx.workingDirectory`, `ctx.attachments.readImage` на месте.
+
+**Что проверено (живой прогон 0.3.0-rc.1).** На изолированном стенде (headless, keyless mock provider, без сети) оба инструмента реально вызваны через agent loop: `content_origin_info` — успех; `content_origin_check` по русскому тексту — успех (153 слова, `score: 0.977`, `verdict: inconclusive`). Это подтверждает регистрацию инструментов, локальный worker и FS-путь на 0.3.0.
+
+**Что не проверено.** C2PA-проверка подписанных изображений и image-классификатор живьём на 0.3.0 не прогонялись (в живом вызове — info + текстовый чек); полный набор (`test_signed.py`, `test_worker.py`, фикстуры `tests/fixtures`) — на стенде. Секция system prompt в собранном промпте не сверялась.
+
+## DSH 0.3.0-rc.4
+
+Версия 1.1.1: `engines.dsh` заменён с точного `0.3.0-rc.1` на диапазон `>=0.3.0-rc.1 <0.4.0`; код, модели и SHA-пины не менялись. API-изменений rc.2–rc.4 для используемых контрактов (`ctx.tools.register` с `timeoutMs`, `ctx.subprocess.spawn`, `ctx.fs.*`, `ctx.workingDirectory.*`, `ctx.attachments.readImage`, `ctx.systemPrompt.section`) нет; `chat`-пресет с rc.3 скрывает инструменты плагинов только в режиме Chat — это поведение пресета, а не плагина.
+
+Проверено: `node test_host.mjs` — 5/5; `package.json` — валидный JSON без BOM. Python-тесты (`test_worker.py`, `test_signed.py`) и живой прогон в DSH не выполнялись (DSH-серверы не запускались).

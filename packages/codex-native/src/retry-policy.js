@@ -1,5 +1,6 @@
 /** Native route owns this policy; the DSH retry executor owns the retry loop. */
 import { ultrafastAvailability } from './policy.js';
+export const CLOUD_TRANSPORT_RETRY_REVISION = 2;
 export const NATIVE_RETRY_DEFAULT = Object.freeze({
   mode: 'normal', maxRetries: 12,
   retryableCodes: Object.freeze(['EMPTY_RESPONSE', 'RATE_LIMIT', 'SERVER', 'STREAM_CLOSED', 'TIMEOUT', 'TRANSPORT']),
@@ -27,6 +28,7 @@ export function installRuntimeStatus(ctx, { catalog, capabilities, retryPolicy, 
       const scope = catalog.scope();
       return {
         revision: 'ultrafast.1', provider: 'openai-codex', owner: 'codex-native',
+        cloudTransportRetryRevision: CLOUD_TRANSPORT_RETRY_REVISION,
         retryPolicy, allowPortablePiAiHistory: config.allowPortablePiAiHistory !== false,
         activeRequests: activeRequests(), catalogWarm: Boolean(scope),
         models: catalog.getModels().map(model => {

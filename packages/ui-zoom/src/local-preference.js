@@ -32,7 +32,7 @@ function storedSnapshot(raw) {
  * injected so importing this module never touches a window, DOM, or Host service.
  * A failed save accepts the chosen value in memory but reports false to callers.
  */
-export function createLocalZoomPreference({ getStorage, subscribeStorage }) {
+export function createLocalZoomPreference({ getStorage, subscribeStorage, key = STORAGE_KEY }) {
   const listeners = new Set();
   let disposed = false;
   let observedRaw;
@@ -41,7 +41,7 @@ export function createLocalZoomPreference({ getStorage, subscribeStorage }) {
   let state;
 
   try {
-    observedRaw = getStorage().getItem(STORAGE_KEY);
+    observedRaw = getStorage().getItem(key);
     hasObservedRaw = true;
     state = storedSnapshot(observedRaw);
   } catch {
@@ -57,14 +57,14 @@ export function createLocalZoomPreference({ getStorage, subscribeStorage }) {
   };
 
   const onStorage = event => {
-    if (disposed || !event || (event.key !== STORAGE_KEY && event.key !== null)) return;
+    if (disposed || !event || (event.key !== key && event.key !== null)) return;
     let storage;
     try { storage = getStorage(); }
     catch { return; }
     // Storage events may also describe sessionStorage or another injected backend.
     if (event.storageArea != null && event.storageArea !== storage) return;
     let raw;
-    try { raw = storage.getItem(STORAGE_KEY); }
+    try { raw = storage.getItem(key); }
     catch {
       publish(snapshot(state.value.percent, false, 'read'));
       return;
@@ -95,7 +95,7 @@ export function createLocalZoomPreference({ getStorage, subscribeStorage }) {
       try {
         // Retry the getter on every explicit change, allowing blocked storage to recover.
         storage = getStorage();
-        storage.setItem(STORAGE_KEY, raw);
+        storage.setItem(key, raw);
         observedRaw = raw;
         hasObservedRaw = true;
         persistent = true;
@@ -104,7 +104,7 @@ export function createLocalZoomPreference({ getStorage, subscribeStorage }) {
         // Older queued events must not replace the user's newer tab-local value.
         hasObservedRaw = false;
         if (storage) {
-          try { observedRaw = storage.getItem(STORAGE_KEY); hasObservedRaw = true; }
+          try { observedRaw = storage.getItem(key); hasObservedRaw = true; }
           catch { /* Without a readable baseline, retain memory until an explicit save succeeds. */ }
         }
       }

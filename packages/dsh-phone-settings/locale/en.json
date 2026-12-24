@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Phone access settings",
-    "description": "Settings → Phone access lists all network adapters without a type filter, including virtual, VPN, tunnel and disconnected interfaces. The choice is persisted; HTTPS uses the selected adapter IPv4 on port 63819 with a current secret link and QR. After an interrupted request the page verifies the saved choice and active gateway instead of falsely declaring startup failed. No-IPv4 adapters remain visible and selectable. Requires @local/dsh-phone-secure. Routing and Windows Firewall can require separate permission; no automatic administrator prompts. The QR grants owner access; keep it private."
+    "description": "Settings → Phone access sets the DNS node name (for example node.example) on your private network for secure phone access. The phone opens https://<hostname> on port 443; TLS is terminated by the existing HTTPS front (Caddy), so no CA download or per-phone certificate installation is needed beyond the root CA already trusted on the phone. Saving restarts the secure gateway and shows a current secret link and QR. Requires @local/dsh-phone-secure 3.2.x (gateway status version 3). The QR grants owner access; keep it private."
   }
 }

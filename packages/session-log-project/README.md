@@ -33,7 +33,17 @@ The deferred **session_log_with_project** tool creates the same combined archive
 
 The bundle is installed through DSH Plugin Manager. Its authenticated exact **GET/HEAD /api/session.project-export?sessionId=…** route uses Connection’s existing access checks. The browser contributes a plain-data **sessionHeader** menu action at order 101, after the native export contribution at order 100; it does not replace the application shell or any shipped menu.
 
-Session serialization, descendants and attachment traversal reuse the public **@deepseek-ai/dsh-session-log-export** API shipped with DSH **0.2.2-rc.3**. Project reads go through the composed filesystem and working-directory services, not direct host filesystem access. Package display metadata and status messages are supplied in English, Russian and Chinese; the requested menu name stays **Session Log with Project** in each language.
+Session serialization, descendants and attachment traversal reuse the public **@deepseek-ai/dsh-session-log-export** API shipped with DSH **0.3.0-rc.1**. Project reads go through the composed filesystem and working-directory services, not direct host filesystem access. Package display metadata and status messages are supplied in English, Russian and Chinese; the requested menu name stays **Session Log with Project** in each language.
+
+## DSH 0.3.0
+
+Version 1.1.0 targets DSH **0.3.0-rc.1**. DSH 0.3.0 removed `ctx.sessionQuery.inspectSession()`, the callback-based cold/live Session read this bundle used to resolve the effective project directory. The same value now comes from `ctx.sessionQuery.observeSession(sessionId, { signal })` and its published **workingDirectory** projection (`observation.projections.values.workingDirectory`), the migration the DSH upgrade guide prescribes; the observation lease is released with `Symbol.dispose` immediately after the value is read. A null projection keeps the previous `workingDirectory.get()` fallback to the service's deployment `defaultDirectory`, and an unavailable directory fails the export with 404 instead of reading a global process cwd. ZIP generation, descendants, attachments, the HTTP route, the UI and the agent tool are unchanged, and the package now declares `engines.dsh` `0.3.0-rc.1` (the host runtime anchor remains pinned to tested releases).
+
+## DSH 0.3.0-rc.4
+
+Version 1.1.1 replaces the exact `engines.dsh` `0.3.0-rc.1` with the range `>=0.3.0-rc.1 <0.4.0`. Because `host-runtime.js` anchors its imports to the running installation, the anchor check now evaluates the declared `engines.dsh` range (`supportsDshVersion()`: semver comparison with prereleases, exact versions and `||` unions) instead of matching an exact version string. No other code changed: the `@deepseek-ai/dsh-session-log-export`, `sessionQuery.observeSession`, `workingDirectory`, `connection.fetch.register`, `attachments` and `ctx.tools.register` contracts used here did not change in rc.2–rc.4.
+
+Checked: `node test/run.cjs` against the installed 0.3.0-rc.4 runtime — 21/21 (including the new `test/engine-range.test.mjs`, whose import also proves `host-runtime.js` resolves and passes the anchor gate against rc.4); `package.json` valid JSON without BOM. Live UI download not exercised.
 
 ## Verification
 

@@ -1,7 +1,29 @@
-# No Tailnet peer, local credential path or worker is inferred. Configure before enabling.
+# Template config: replace node.example with your Rig pipeline node name and
+# <path-to-ca-bundle.pem> with the PEM bundle that signs its HTTPS certificate.
+# secretFormat accepts raw or env (a single KEY=value line).
 - insert:
     - id: voice-ext-inference
-      name: 'voice-ext-inference'
-      disabled: true
+      name: voice-ext-inference
       config:
         enableLocalRollback: false
+        node: node.example
+        rig:
+          secretFile: ''
+          secretFormat: env
+          caFile: <path-to-ca-bundle.pem>
+          ffmpegPath: ''
+          ffmpegSha256: ''
+        local:
+          workerRoot: ''
+        pipeline:
+          enabled: true
+          tokenPath: /local-parakeet/pipeline/token
+          tokenSecretFile: ''
+          tokenTtlSeconds: 120
+          timeoutMs: 180000
+          dedupMode: async
+          earlySend: true
+          asyncFinal: true
+          codec: auto
+          fallbackDirectAsr: true
+          maxRecordingSeconds: 240

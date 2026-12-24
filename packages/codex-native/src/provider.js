@@ -8,6 +8,26 @@ const TIERS = new Set(REPORTED_SERVICE_TIERS);
 const EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
 const SCOPES = new Set(["session", "subagent-default", "route-default", "default"]);
 const TERMINALS = new Set(["response.done", "response.completed", "response.incomplete"]);
+const FAILED_TERMINALS = new Set(["error", "response.failed"]);
+const BLOCKED_TERMINALS = new Set(["response.error", "response.cancelled"]);
+const TRANSIENT_PROVIDER_ERRORS = new Map([
+  ['server_error', 'SERVER'], ['server_is_overloaded', 'SERVER'],
+  ['rate_limit_exceeded', 'RATE_LIMIT'], ['request_timeout', 'TIMEOUT'],
+]);
+
+function cloudTerminalKind(event, cloud) {
+  if (TERMINALS.has(event?.type)) return 'completion';
+  if (BLOCKED_TERMINALS.has(event?.type)) return 'blocked';
+  if (!FAILED_TERMINALS.has(event?.type)) return undefined;
+  // Pi may strip the structured code and classify only the description. Do
+  // not let misleading text override a permanent or unknown wire code.
+  if (event.type === 'error' && event.code != null && event.error?.code != null && event.code !== event.error.code) return 'blocked';
+  const code = event.type === 'response.failed' ? event.response?.error?.code : event.code ?? event.error?.code;
+  if (code == null) return 'untyped-failure';
+  if (code === 'usage_limit_reached') return 'quota';
+  cloud.providerFailureCode = TRANSIENT_PROVIDER_ERRORS.get(code);
+  return cloud.providerFailureCode === undefined ? 'blocked' : 'failure';
+}
 
 function requireFunction(value, name) {
   if (typeof value !== "function") throw new TypeError(name + " must be a function");
@@ -239,10 +259,12 @@ export function createCodexNativeProvider({ nativeProvider, snapshotSpeed, snaps
             includesEncryptedReasoning: Array.isArray(next.include) && next.include.includes("reasoning.encrypted_content"),
             replayReasoningItems, replayEncryptedReasoningItems, toolResultItems,
           }));
+          if (cloud) cloud.statelessSse = options.transport === 'sse' && next.store === false && next.previous_response_id === undefined;
           if(finalPayloads)finalPayloads.set(next,checksum(next));
           return next;
         },
         async onProviderStreamEvent(event, nativeModel) {
+          if (cloud) cloud.terminalKind ??= cloudTerminalKind(event, cloud);
           cloud?.observe(event);
           if (TERMINALS.has(event?.type)) {
             const response = event.response;

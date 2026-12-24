@@ -1,5 +1,5 @@
 // Pure browser coordination. This module is inlined with the recorder; no DOM
-// dependency and no direct calls to Polaris from the browser.
+// dependency and no direct calls to the pipeline node from the browser.
 export function createPreviewBarrier() {
   let active;
   let closed = false;
@@ -39,7 +39,7 @@ export async function splitFinalWav(wav, windowSeconds) {
   const rate = view.getUint32(24, true);
   const bytes = view.getUint32(40, true);
   // Input is the recorder's own canonical mono PCM16 WAV (not an arbitrary
-  // file). Mirror Polaris's fixed windows; do not run a browser VAD or trim.
+  // file). Mirror the server's fixed windows; do not run a browser VAD or trim.
   if (rate < 8000 || rate > 16000 || !bytes || bytes % 2 || bytes + 44 !== wav.size ||
       !Number.isSafeInteger(windowSeconds) || windowSeconds < 1) throw new Error('Invalid final WAV');
   const stride = rate * 2 * windowSeconds;

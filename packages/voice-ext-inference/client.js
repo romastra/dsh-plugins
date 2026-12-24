@@ -155,8 +155,8 @@ window.__ModuleLoader__.load({
       'status.retryFinal': 'Retry transcription',
       'status.discardTake': 'Discard recording',
       'status.finalUncertain': 'No text was recognized in some audio segments. Review the transcript before sending.',
-      'error.rigFinal': 'Polaris could not finish transcribing. Your recording is kept for retry.',
-      'error.rigBusyFinal': 'Polaris is temporarily busy. Your recording is kept for retry.',
+      'error.rigFinal': 'The Rig server could not finish transcribing. Your recording is kept for retry.',
+      'error.rigBusyFinal': 'The Rig server is temporarily busy. Your recording is kept for retry.',
       'hold.unavailable': 'Voice input is unavailable while this field is busy. Finish the current recording/submission or answer the pending question.',
     });
     Object.assign(DICTS.ru, {
@@ -169,8 +169,8 @@ window.__ModuleLoader__.load({
       'status.retryFinal': 'Повторить распознавание',
       'status.discardTake': 'Удалить запись',
       'status.finalUncertain': 'В некоторых фрагментах речь не распознана. Проверьте текст перед отправкой.',
-      'error.rigFinal': 'Polaris не смог завершить распознавание. Запись сохранена для повтора.',
-      'error.rigBusyFinal': 'Polaris временно занят. Запись сохранена для повтора.',
+      'error.rigFinal': 'Сервер Rig не смог завершить распознавание. Запись сохранена для повтора.',
+      'error.rigBusyFinal': 'Сервер Rig временно занят. Запись сохранена для повтора.',
       'hold.unavailable': 'Поле ввода сейчас занято. Завершите текущую запись/отправку или ответьте на ожидающий вопрос, затем повторите удержание.',
     });
     Object.assign(DICTS.zh, {
@@ -183,9 +183,43 @@ window.__ModuleLoader__.load({
       'status.retryFinal': '重试识别',
       'status.discardTake': '丢弃录音',
       'status.finalUncertain': '部分录音未识别出文字，请在发送前检查识别结果。',
-      'error.rigFinal': 'Polaris 未能完成识别。录音已保留，可重试。',
-      'error.rigBusyFinal': 'Polaris 暂时繁忙。录音已保留，可重试。',
+      'error.rigFinal': 'Rig 服务器未能完成识别。录音已保留，可重试。',
+      'error.rigBusyFinal': 'Rig 服务器暂时繁忙。录音已保留，可重试。',
       'hold.unavailable': '输入框当前正忙。请先结束录音或发送，或回答待处理的问题，然后重试。',
+    });
+
+    Object.assign(DICTS.en, {
+      'status.correcting': 'Refining the transcript… the message can already be sent',
+      'status.suggestion': 'Correction ready: {text}',
+      'status.suggestionEmpty': 'No correction text arrived; the sent message stays as it was.',
+      'status.insertCorrection': 'Insert correction',
+      'status.correctionBlocked': 'Correction blocked: it repeats the transcript. The draft is unchanged.',
+      'status.duplicate': 'possible duplicate',
+      'status.degraded': 'correction unavailable, ASR text',
+      'status.directFallback': 'Pipeline unavailable; transcribed directly.',
+      'status.echoHint': 'Audio went straight to the pipeline server.',
+    });
+    Object.assign(DICTS.ru, {
+      'status.correcting': 'Уточняю текст… сообщение уже можно отправлять',
+      'status.suggestion': 'Готово уточнение: {text}',
+      'status.suggestionEmpty': 'Уточнение не пришло; отправленное сообщение не меняется.',
+      'status.insertCorrection': 'Вставить исправление',
+      'status.correctionBlocked': 'Коррекция заблокирована: она повторяет распознанный текст. Черновик не изменён.',
+      'status.duplicate': 'возможный дубль',
+      'status.degraded': 'коррекция недоступна, текст ASR',
+      'status.directFallback': 'Pipeline недоступен; текст распознан напрямую.',
+      'status.echoHint': 'Аудио ушло напрямую на сервер pipeline.',
+    });
+    Object.assign(DICTS.zh, {
+      'status.correcting': '正在润色文本…消息已可发送',
+      'status.suggestion': '修正已就绪：{text}',
+      'status.suggestionEmpty': '未收到修正文本；已发送的消息保持不变。',
+      'status.insertCorrection': '插入修正',
+      'status.correctionBlocked': '修正已阻止：它重复了识别文本。草稿未改动。',
+      'status.duplicate': '可能重复',
+      'status.degraded': '修正不可用，使用识别文本',
+      'status.directFallback': 'Pipeline 不可用；已直接识别。',
+      'status.echoHint': '音频已直接发送至 pipeline 服务器。',
     });
 
     applyRigCopy(DICTS);
@@ -504,7 +538,7 @@ window.__ModuleLoader__.load({
     }
 
     function publish(patch) {
-      store.state = { ...store.state, limitSeconds: null, canRetryFinal: false, uncertainFinal: false, ...patch };
+      store.state = { ...store.state, limitSeconds: null, canRetryFinal: false, uncertainFinal: false, degraded: false, duplicate: false, blockedReason: '', ...patch };
       for (const listener of store.listeners) {
         try {
           listener();
@@ -599,6 +633,337 @@ window.__ModuleLoader__.load({
         void api('/ack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: payload.id }), keepalive: true }).catch(() => {});
       }
       return payload;
+    }
+
+    // --- Direct pipeline upload ------------------------------------------
+    // The Host only signs a short-lived token. Audio goes from this browser to
+    // the pipeline node over HTTPS; the Host never receives or re-encodes it.
+    const streamIdOf = pipelineStreamId(window.crypto);
+    let tokenTicket = null;
+    let flacSupport = null;
+    let pipelineFlags = null;
+
+    function pipelineToken(streamId, force = false) {
+      if (!force && tokenTicketFresh(tokenTicket) && (!streamId || tokenTicket.streamId === streamId)) {
+        return Promise.resolve(tokenTicket);
+      }
+      const query = streamId ? `?streamId=${encodeURIComponent(streamId)}` : '';
+      return api(`${PIPELINE_TOKEN_ROUTE}${query}`).then((payload) => {
+        const ticket = decodeTokenTicket(payload);
+        if (!ticket) throw pipelineError(502, 'pipeline_token_invalid');
+        tokenTicket = ticket;
+        diagnostics.tokenIssues += 1;
+        return ticket;
+      });
+    }
+
+    function flacEncoderSupported() {
+      if (flacSupport) return flacSupport;
+      flacSupport = (async () => {
+        try {
+          const Encoder = window.AudioEncoder;
+          const AudioDataClass = window.AudioData;
+          if (typeof Encoder !== 'function' || typeof AudioDataClass !== 'function') return false;
+          const support = await Encoder.isConfigSupported({ codec: 'flac', sampleRate: PIPELINE_PCM_RATE, numberOfChannels: 1 });
+          return support?.supported === true;
+        } catch {
+          return false;
+        }
+      })();
+      return flacSupport;
+    }
+
+    async function encodeFlac(samples, inputRate) {
+      const Encoder = window.AudioEncoder;
+      const AudioDataClass = window.AudioData;
+      if (typeof Encoder !== 'function' || typeof AudioDataClass !== 'function') return null;
+      const data = downsample(samples, inputRate, PIPELINE_PCM_RATE);
+      if (data.length < 160) return null;
+      const chunks = [];
+      let failure = null;
+      const encoder = new Encoder({
+        output(chunk) {
+          const bytes = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(bytes);
+          chunks.push(bytes);
+        },
+        error(error) { failure = error; },
+      });
+      try {
+        encoder.configure({ codec: 'flac', sampleRate: PIPELINE_PCM_RATE, numberOfChannels: 1 });
+        for (let offset = 0; offset < data.length; offset += 4096) {
+          const count = Math.min(4096, data.length - offset);
+          encoder.encode(new AudioDataClass({
+            format: 'f32-planar',
+            sampleRate: PIPELINE_PCM_RATE,
+            numberOfFrames: count,
+            numberOfChannels: 1,
+            timestamp: Math.round((offset / PIPELINE_PCM_RATE) * 1e6),
+            data: data.subarray(offset, offset + count),
+          }));
+        }
+        await encoder.flush();
+      } catch (error) {
+        failure = failure || error;
+      } finally {
+        try { encoder.close(); } catch { /* Already closed. */ }
+      }
+      if (failure || chunks.length === 0) return null;
+      return new Blob([flacStreamHeader({ totalSamples: data.length }), ...chunks], { type: 'audio/flac' });
+    }
+
+    function startOpusCapture(stream) {
+      try {
+        const Recorder = window.MediaRecorder;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (typeof Recorder !== 'function' || typeof AudioContextClass !== 'function' || !Recorder.isTypeSupported?.('audio/webm;codecs=opus')) return null;
+        const context = new AudioContextClass({ sampleRate: PIPELINE_PCM_RATE });
+        const destination = context.createMediaStreamDestination();
+        destination.channelCount = 1;
+        const source = context.createMediaStreamSource(stream);
+        source.connect(destination);
+        const recorder = new Recorder(destination.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: PIPELINE_OPUS_BITRATE });
+        const capture = { context, source, destination, recorder, chunks: [], mime: 'audio/webm;codecs=opus', failure: null };
+        recorder.ondataavailable = (event) => { if (event.data?.size) capture.chunks.push(event.data); };
+        recorder.onerror = (event) => { capture.failure = event?.error || new Error('recorder'); };
+        recorder.start(1000);
+        try { context.resume?.(); } catch { /* Contexts start on their own after a gesture. */ }
+        return capture;
+      } catch {
+        return null;
+      }
+    }
+
+    function releaseOpusCapture(capture) {
+      if (!capture) return;
+      try { capture.source.disconnect(); } catch { /* Already detached. */ }
+      try { capture.destination.disconnect?.(); } catch { /* Already detached. */ }
+      try { capture.context.close()?.catch?.(() => {}); } catch { /* Already closed. */ }
+    }
+
+    function stopOpusCapture(capture, timeoutMs = 2500) {
+      if (!capture) return Promise.resolve(null);
+      const collect = () => {
+        const blob = capture.chunks.length > 0 && !capture.failure
+          ? new Blob(capture.chunks, { type: capture.mime })
+          : null;
+        releaseOpusCapture(capture);
+        return blob;
+      };
+      if (capture.recorder.state === 'inactive') return Promise.resolve(collect());
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(collect());
+        };
+        const timer = window.setTimeout(finish, timeoutMs);
+        try { capture.recorder.addEventListener('stop', finish, { once: true }); } catch { /* Fall back to the timer. */ }
+        try { capture.recorder.stop(); } catch { finish(); }
+      });
+    }
+
+    function discardOpusCapture(capture) {
+      if (!capture) return;
+      try { capture.recorder.stop(); } catch { /* Already stopped. */ }
+      releaseOpusCapture(capture);
+    }
+
+    // Encode the whole take once. FLAC is used only when WebCodecs confirms
+    // support; the parallel Opus capture is the safe default.
+    async function pipelineAudio(rec) {
+      const settings = rec.pipeline;
+      if (!settings?.enabled) throw pipelineError(503, 'pipeline_disabled');
+      const flac = await flacEncoderSupported();
+      const codec = selectPipelineCodec({ configured: settings.codec, flac, opus: Boolean(rec.opusBlob) });
+      if (codec === 'flac') {
+        const encoded = await encodeFlac(mergeChunks(rec.chunks), rec.context.sampleRate);
+        if (encoded) return { codec, body: encoded };
+      }
+      if (rec.opusBlob) return { codec: 'opus64', body: rec.opusBlob };
+      return null;
+    }
+
+    // One direct browser request to the pipeline node. A transport failure is status 0;
+    // the caller retries only operations whose replay is idempotent.
+    async function pipelineHttp({ method = 'GET', url, headers, body, signal, keepalive = false }) {
+      try {
+        const response = await fetch(url, {
+          method, headers, body, signal,
+          mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', keepalive,
+        });
+        const text = await response.text().catch(() => '');
+        let payload = null;
+        try { payload = text.length > 0 ? JSON.parse(text) : null; } catch { payload = null; }
+        return { status: response.status, payload };
+      } catch {
+        return { status: 0, payload: null };
+      }
+    }
+
+    // ASR-first final: create one job, surface the final ASR draft as soon as
+    // the job reports it, then keep the Gemma correction in the background.
+    // The reviewed sync upload is the fallback only when no job was accepted.
+    // One take owns at most one accepted job promise: a second finish, a Send
+    // and a retry all read the same result instead of uploading the audio again.
+    function pipelineJobFinal(rec, hooks = {}) {
+      if (rec.jobPromise) return rec.jobPromise;
+      const promise = runPipelineJobFinal(rec, hooks);
+      rec.jobPromise = promise;
+      promise.then((result) => {
+        if (result?.kind === 'job' || result?.kind === 'sync') {
+          rec.jobSettled = true;
+          return;
+        }
+        if (rec.jobPromise === promise) rec.jobPromise = null;
+      }, () => { if (rec.jobPromise === promise) rec.jobPromise = null; });
+      return promise;
+    }
+
+    async function runPipelineJobFinal(rec, hooks = {}) {
+      const settings = rec.pipeline;
+      if (!settings?.enabled) throw pipelineError(503, 'pipeline_disabled');
+      if (settings.asyncFinal === false) {
+        const uploaded = await pipelineFinal(rec);
+        return { kind: 'sync', result: uploaded.result };
+      }
+      const audio = await pipelineAudio(rec);
+      if (!audio || !pipelineAudioBytes(audio.body)) throw pipelineError(502, 'pipeline_media_unavailable');
+      const streamId = streamIdOf(rec.sessionId);
+      try {
+        const job = await runPipelineJob({
+          body: audio.body,
+          contentType: pipelineMime(audio.codec),
+          streamId,
+          dedupMode: settings.dedupMode,
+          capture: captureHeaders(rec, 'final'),
+          language: navigator.language || 'ru-RU',
+          ticket: (force) => pipelineToken(streamId, force),
+          request: pipelineHttp,
+          signal: rec.requests.signal,
+          pollMs: PIPELINE_JOB_POLL_MS,
+          maxPollMs: Number(settings.timeoutMs) || 180000,
+          onJobCreated: (id) => {
+            rec.jobId = id;
+            rec.fallbackPath = 'job';
+            diagnostics.lastPipeline = { mode: 'pipeline-job', codec: audio.codec, jobId: id };
+          },
+          onAsrStage: (payload) => {
+            // Diagnostics only: a repeat already present in the raw job text is
+            // reported, never removed by the client.
+            try {
+              const raw = payload?.draftText ?? payload?.text ?? '';
+              rec.jobDraftDuplicateHint = draftDuplicateHint(raw);
+              rec.jobDraftText = String(raw);
+              rec.jobDraftTextLength = String(raw).length;
+              rec.jobDraftTextFingerprint = textFingerprint(String(raw));
+            } catch { /* Hint only. */ }
+            try { hooks.onAsrStage?.(payload); } catch { /* Keep polling. */ }
+          },
+          onCorrectionStage: (payload) => {
+            rec.jobSettled = true;
+            try { hooks.onCorrectionStage?.(payload); } catch { /* Keep the ASR draft. */ }
+          },
+        });
+        return { kind: 'job', id: job.id, asr: job.asr };
+      } catch (error) {
+        // Never replay the audio when the ASR draft already reached the
+        // composer: a sync upload would be a second final for the same take.
+        if (rec.insertionState?.asrApplied === true) throw error;
+        if (!shouldFallbackToSyncJob(error)) throw error;
+        diagnostics.lastPipeline = { mode: 'pipeline-sync', reason: error.code ?? 'pipeline_error' };
+        rec.fallbackPath = 'sync';
+        const uploaded = await pipelineFinal(rec);
+        return { kind: 'sync', result: uploaded.result };
+      }
+    }
+
+    // Best-effort job cancellation for unmount/discard/a new take. The audio is
+    // never uploaded again; only the abandoned job record is removed.
+    function pipelineCancelJob(rec) {
+      const id = rec?.jobId;
+      if (!id || rec.jobSettled) return;
+      const ticket = tokenTicket;
+      if (!ticket) return;
+      let url = null;
+      try { url = pipelineJobUrl(ticket.baseUrl, id, 'cancel'); } catch { url = null; }
+      if (!url) return;
+      try {
+        void fetch(url, {
+          method: 'DELETE',
+          headers: { authorization: 'Bearer ' + ticket.token, accept: 'application/json' },
+          mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', keepalive: true,
+        }).catch(() => {});
+      } catch {
+        // Best effort only; the server TTL removes abandoned jobs.
+      }
+    }
+
+    // One final upload. A rejected token is the only retry: it is refused
+    // before any ASR work, so no transcript can be produced twice.
+    async function pipelineFinal(rec) {
+      const settings = rec.pipeline;
+      if (!settings?.enabled) throw pipelineError(503, 'pipeline_disabled');
+      const streamId = streamIdOf(rec.sessionId);
+      let ticket = await pipelineToken(streamId);
+      const audio = await pipelineAudio(rec);
+      if (!audio || !pipelineAudioBytes(audio.body)) throw pipelineError(502, 'pipeline_media_unavailable');
+      const send = async (authTicket) => {
+        const headers = pipelineHeaders({
+          token: authTicket.token,
+          streamId,
+          dedupMode: settings.dedupMode,
+          capture: captureHeaders(rec, 'final'),
+          language: navigator.language || 'ru-RU',
+        });
+        headers['content-type'] = pipelineMime(audio.codec);
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        let timedOut = false;
+        const timer = window.setTimeout(() => { timedOut = true; controller.abort(); }, Number(settings.timeoutMs) || 180000);
+        rec.requests.signal.addEventListener('abort', abort, { once: true });
+        try {
+          let response;
+          try {
+            response = await fetch(pipelineEndpoint(authTicket.baseUrl), {
+              method: 'POST',
+              headers,
+              body: audio.body,
+              signal: controller.signal,
+              mode: 'cors',
+              credentials: 'omit',
+              cache: 'no-store',
+              redirect: 'error',
+            });
+          } catch {
+            if (rec.requests.signal.aborted) throw pipelineError(499, 'cancelled');
+            throw pipelineError(timedOut ? 504 : 0, timedOut ? 'pipeline_timeout' : 'pipeline_unavailable');
+          }
+          const text = await response.text().catch(() => '');
+          let payload = null;
+          try { payload = text.length > 0 ? JSON.parse(text) : null; } catch { payload = null; }
+          if (!response.ok) throw pipelineError(response.status, pipelineErrorCode(response.status, payload));
+          if (!payload || typeof payload.text !== 'string') throw pipelineError(502, 'pipeline_response_invalid');
+          return payload;
+        } finally {
+          window.clearTimeout(timer);
+          rec.requests.signal.removeEventListener('abort', abort);
+        }
+      };
+      try {
+        const result = await send(ticket);
+        diagnostics.lastPipeline = { mode: 'pipeline', codec: audio.codec, requestId: typeof result.requestId === 'string' ? result.requestId.slice(0, 64) : null };
+        return { result, codec: audio.codec };
+      } catch (error) {
+        if (error.status !== 401 && error.code !== 'pipeline_unauthorized') throw error;
+        tokenTicket = null;
+        ticket = await pipelineToken(streamId, true);
+        const result = await send(ticket);
+        diagnostics.lastPipeline = { mode: 'pipeline', codec: audio.codec, renewedToken: true };
+        return { result, codec: audio.codec };
+      }
     }
 
     function mergeChunks(chunks) {
@@ -744,6 +1109,18 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // The insertion itself lives in rig-pipeline.mjs so its transaction rules
+    // are unit-tested with a fake composer.
+    function insertTakeDraft({ input, inputActions, text, insertion, insertionDraft }) {
+      return insertDraftOnce({
+        text, insertion, insertionDraft,
+        read: () => input.state.getSnapshot(),
+        insertText: (value, span) => inputActions.insertText(value, span),
+        captureInsertion: () => captureInsertion(inputActions),
+        decorate: (clean, source, span) => withSpacing(clean, source, span),
+      });
+    }
+
     function friendlyError(error) {
       if (!error) return 'error.generic';
       if (error.name === 'NotAllowedError' || error.name === 'SecurityError') return 'error.micDenied';
@@ -835,7 +1212,7 @@ window.__ModuleLoader__.load({
     // DSH 0.2.2-rc.3 has no before-submit hook. Its public SessionInput.submit
     // facade is the common dynamic call site for Send, Enter and InputActions.
     // Wrap only this exact mounted Session generation, never host DOM/React internals.
-    function interceptSubmit(input, { needsFinish, finish, isCurrent, onError, onBlocked }) {
+    function interceptSubmit(input, { needsFinish, finish, isCurrent, onError, onBlocked, earlySend, beginEarlySend, onSubmit, afterSubmit }) {
       const own = Object.getOwnPropertyDescriptor(input, 'submit');
       let descriptor;
       for (let owner = input; owner && !descriptor; owner = Object.getPrototypeOf(owner)) {
@@ -846,9 +1223,22 @@ window.__ModuleLoader__.load({
       let enabled = true;
       let pending = null;
       function submit(...args) {
+        try { onSubmit?.(); } catch { /* Counting must never block Send. */ }
         if (!enabled) return Reflect.apply(original, this, args);
         if (pending) return;
         if (!needsFinish()) return Reflect.apply(original, this, args);
+        // Early send: the live preview draft is already in the composer, so the
+        // message may leave before the final correction finishes. The recording
+        // is closed synchronously first; the pipeline answer becomes a suggestion.
+        if (earlySend?.() === true) {
+          let started = false;
+          try {
+            started = beginEarlySend?.() === true;
+          } catch (error) {
+            onError(error);
+          }
+          if (started) return Reflect.apply(original, this, args);
+        }
         const receiver = this;
         const attempt = {};
         pending = attempt; // Close the gate even against synchronous reentrant clicks.
@@ -857,8 +1247,13 @@ window.__ModuleLoader__.load({
           const result = finish();
           void Promise.resolve(result).then((ok) => {
             if (!enabled || !isCurrent()) return;
-            if (ok === true) Reflect.apply(original, receiver, args);
-            else onBlocked?.();
+            if (ok === true) {
+              // The take leaves the composer here: mark it sent before the
+              // native submit clears the draft, so a late correction can only
+              // offer text.
+              try { afterSubmit?.(); } catch { /* Never block Send. */ }
+              Reflect.apply(original, receiver, args);
+            } else onBlocked?.();
           }).catch(onError).finally(() => { if (pending === attempt) pending = null; });
         } catch (error) {
           pending = null;
@@ -879,8 +1274,65 @@ window.__ModuleLoader__.load({
       };
     }
 
-    const diagnostics = { guards: 0, microphonePickers: 0, lastTouchHold: null, lastRecordingLimit: null };
+    const diagnostics = { guards: 0, microphonePickers: 0, lastTouchHold: null, lastRecordingLimit: null, tokenIssues: 0, lastPipeline: null, lastDedup: null, lastTake: null };
     const voiceControls = new Map();
+
+    // Bounded, text-free account of the last take. It answers the only question
+    // that matters when a duplicate appears: was the ASR stage applied once or
+    // twice, and did the raw job text already contain the repeat?
+    function recordTake(rec, patch = {}) {
+      const state = rec?.insertionState ?? {};
+      if (rec && typeof patch.outcome === 'string') rec.takeOutcome = patch.outcome;
+      const manual = rec?.manualInsertState ?? null;
+      diagnostics.lastTake = {
+        takeId: typeof rec?.takeId === 'string' ? rec.takeId : null,
+        jobId: typeof rec?.jobId === 'string' ? rec.jobId : null,
+        stopCalls: rec?.counters?.stopCalls ?? 0,
+        finishCalls: rec?.counters?.finishCalls ?? 0,
+        submitCalls: rec?.counters?.submitCalls ?? 0,
+        asrStageCallbacks: rec?.counters?.asrStageCallbacks ?? 0,
+        correctionStageCallbacks: rec?.counters?.correctionStageCallbacks ?? 0,
+        asrApplied: state.asrApplied === true,
+        correctionApplied: state.correctionApplied === true,
+        asrTextLength: typeof state.asrText === 'string' ? state.asrText.length : 0,
+        composerBeforeLength: Number.isFinite(rec?.composerBeforeLength) ? rec.composerBeforeLength : null,
+        composerAfterLength: Number.isFinite(rec?.composerAfterLength) ? rec.composerAfterLength : null,
+        insertionMethod: typeof rec?.insertionMethod === 'string' ? rec.insertionMethod : 'none',
+        draftRevisionBefore: Number.isFinite(rec?.draftRevisionBefore) ? rec.draftRevisionBefore : null,
+        draftRevisionAfter: Number.isFinite(rec?.draftRevisionAfter) ? rec.draftRevisionAfter : null,
+        jobDraftDuplicateHint: rec?.jobDraftDuplicateHint ?? null,
+        // Bounded text plus a fingerprint: enough to compare the raw payload
+        // with the composer without shipping the whole transcript.
+        asrDraft: typeof state.asrDraft === 'string' ? state.asrDraft.slice(0, 280) : null,
+        correctionDraft: typeof rec?.correctionDraft === 'string' ? rec.correctionDraft.slice(0, 280) : null,
+        asrTextFingerprint: typeof state.asrText === 'string' && state.asrText.length > 0 ? textFingerprint(state.asrText) : null,
+        asrTextMatchesJobDraft: typeof rec?.jobDraftText === 'string' && typeof state.asrText === 'string' && state.asrText.length > 0
+          ? state.asrText.trim() === rec.jobDraftText.trim()
+          : null,
+        asrDraftLength: typeof state.asrDraft === 'string' ? state.asrDraft.length : null,
+        asrDraftFingerprint: state.asrDraft === null || state.asrDraft === undefined ? null : textFingerprint(state.asrDraft),
+        jobDraftTextLength: Number.isFinite(rec?.jobDraftTextLength) ? rec.jobDraftTextLength : null,
+        jobDraftTextFingerprint: rec?.jobDraftTextFingerprint ?? null,
+        correctionTextLength: Number.isFinite(rec?.correctionTextLength) ? rec.correctionTextLength : null,
+        correctionDuplicateHint: rec?.correctionDuplicateHint ?? null,
+        correctionDecision: rec?.correctionDecision ?? null,
+        composerFinalLength: Number.isFinite(rec?.composerFinalLength) ? rec.composerFinalLength : null,
+        // Manual pending/correction chip: a separate one-shot ledger.
+        manualInsertSource: manual?.source ?? null,
+        manualInsertClicks: manual?.clicks ?? 0,
+        manualInsertApplied: manual?.status === 'applied',
+        manualInsertStatus: manual?.status ?? 'idle',
+        manualInsertReason: manual?.reason ?? '',
+        manualInsertComposerBeforeLength: Number.isFinite(manual?.composerBeforeLength) ? manual.composerBeforeLength : null,
+        manualInsertComposerAfterLength: Number.isFinite(manual?.composerAfterLength) ? manual.composerAfterLength : null,
+        manualInsertDraftRevisionBefore: Number.isFinite(manual?.beforeRevision) ? manual.beforeRevision : null,
+        manualInsertDraftRevisionAfter: Number.isFinite(manual?.afterRevision) ? manual.afterRevision : null,
+        fallbackPath: typeof rec?.fallbackPath === 'string' ? rec.fallbackPath : 'none',
+        outcome: rec?.takeOutcome ?? null,
+        ...patch,
+      };
+      return diagnostics.lastTake;
+    }
 
     // @local-parakeet:feature-modules
 
@@ -899,6 +1351,9 @@ window.__ModuleLoader__.load({
       const context = token.context;
       token.context = null;
       try { context?.close().catch(() => {}); } catch { /* Already closed. */ }
+      const opus = token.opus;
+      token.opus = null;
+      discardOpusCapture(opus);
     }
 
     function ownsDraft(rec, resolveInput) {
@@ -939,11 +1394,16 @@ window.__ModuleLoader__.load({
       const prepareOpenRef = useRef(false);
       const finishingRef = useRef(null);
       const failedFinalRef = useRef(null);
+      const correctionRef = useRef(null);
       const reviewRef = useRef(null);
       const reviewBlockedRef = useRef(false);
       const activityRef = useRef(null);
       const startingRef = useRef(null);
       const submitGateRef = useRef(false);
+      const earlySendRef = useRef(null);
+      const beginEarlySendRef = useRef(null);
+      const manualTakeRef = useRef(null);
+      const manualInsertRef = useRef(null);
       const clearTimerRef = useRef(0);
       const mountedRef = useRef(true);
       const tRef = useRef(t);
@@ -969,6 +1429,9 @@ window.__ModuleLoader__.load({
           recordingGenerationRef.current += 1;
           failedFinalRef.current?.requests.abort();
           failedFinalRef.current = null;
+          const correction = correctionRef.current;
+          correctionRef.current = null;
+          if (correction) { correction.requests.abort(); pipelineCancelJob(correction); }
           releaseStartup(startingRef.current);
           startingRef.current = null;
           window.clearTimeout(clearTimerRef.current);
@@ -978,6 +1441,8 @@ window.__ModuleLoader__.load({
           if (!rec) return;
           rec.active = false;
           rec.requests.abort();
+          discardOpusCapture(rec.opus);
+          rec.opus = null;
           window.clearInterval(rec.streamTimer);
           publishLevels(rec.sessionId, EMPTY_LEVELS, EMPTY_CLIPS);
           window.clearInterval(rec.timer);
@@ -1019,8 +1484,25 @@ window.__ModuleLoader__.load({
           const input = resolveInput(sessionId);
           if (!input) throw new Error('Session input unavailable');
           off = interceptSubmit(input, {
-            needsFinish: () => Boolean(recRef.current || finishingRef.current || startingRef.current || failedFinalRef.current),
+            // A take that was already sent no longer blocks the composer; only
+            // its correction is pending, and that must never gate Send.
+            needsFinish: () => Boolean(recRef.current || finishingRef.current || startingRef.current ||
+              (failedFinalRef.current && failedFinalRef.current.handoff !== 'sent')),
             finish: () => stopRef.current?.(),
+            earlySend: () => earlySendRef.current?.() === true,
+            beginEarlySend: () => beginEarlySendRef.current?.() === true,
+            onSubmit: () => {
+              const take = recRef.current || failedFinalRef.current;
+              if (take?.counters) take.counters.submitCalls += 1;
+            },
+            afterSubmit: () => {
+              const take = recRef.current || failedFinalRef.current;
+              if (!take || take.handoff === 'sent') return;
+              try { take.sentText = String(take.input.state.getSnapshot().draft ?? ''); } catch { /* Keep the old value. */ }
+              take.handoff = 'sent';
+              reviewBlockedRef.current = true;
+              reviewRef.current?.cancel('sent');
+            },
             isCurrent: () => mountedRef.current && resolveInput(sessionId) === input && !props.locked && (!canRecord || canRecord(sessionId)) && (props.targetKind === 'question' || ![...voiceControls.values()].some(control => control.questionSession === sessionId)),
             onError: () => {
               if (!mountedRef.current || resolveInput(sessionId) !== input) return;
@@ -1095,17 +1577,7 @@ window.__ModuleLoader__.load({
         }
       }, [inputActions, resolveInput]);
 
-      const finishRecording = useCallback(async () => {
-        const rec = recRef.current || failedFinalRef.current;
-        if (!rec) {
-          if (startingRef.current) {
-            releaseStartup(startingRef.current);
-            startingRef.current = null;
-            if (store.state.sessionId === sessionId) publish({ phase: 'idle', message: '', elapsed: 0, sessionId: null });
-            return true;
-          }
-          return false;
-        }
+      const runFinish = useCallback(async (rec, early = false) => {
         const firstStop = recRef.current === rec;
         const limitSeconds = rec.limitSeconds ?? null;
         if (firstStop) {
@@ -1127,15 +1599,388 @@ window.__ModuleLoader__.load({
         // Retain the frozen raw recording until a successful final decode or an
         // explicit discard. A second Send after an error must not send a preview.
         failedFinalRef.current = rec;
-        publish({ phase: 'processing', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds });
+        const sent = rec.handoff === 'sent';
+        publish({ phase: sent || early ? 'correcting' : 'processing', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds });
+        const opusSettled = firstStop ? stopOpusCapture(rec.opus) : Promise.resolve(rec.opusBlob ?? null);
+        rec.opus = null;
         const previewSettled = rec.previewRequest.close();
         if (firstStop) { try { await rec.context.close(); } catch { /* Already closed. */ } }
+        const opusBlob = await opusSettled;
+        if (opusBlob) rec.opusBlob = opusBlob;
         await previewSettled;
         const isCurrent = () => mountedRef.current && !rec.requests.signal.aborted && rec.generation === recordingGenerationRef.current && resolveInput(rec.sessionId) === rec.input;
         if (!isCurrent()) return false;
         if (rec.duration < 0.35 || rec.chunks.length === 0) {
           fail(rec.sessionId, tRef.current('error.tooShort'), limitSeconds);
           return false;
+        }
+        // One composer commit for the reviewed sync/direct results. It measures
+        // the insertion, records the exact draft it wrote and can never append a
+        // second copy of the same text.
+        const commitDraftText = (value) => {
+          const clean = String(value ?? '').trim();
+          const result = { inserted: false, method: 'none', beforeDraft: '', afterDraft: '', beforeRevision: null, afterRevision: null };
+          if (!clean) return result;
+          // One commit gate: text that already reached the composer is never
+          // inserted a second time by a late sync/direct fallback.
+          const gate = commitGate({
+            asrApplied: rec.insertionState?.asrApplied === true,
+            asrSendable: rec.asrSendable === true,
+            sentText: rec.handoff === 'sent' ? String(rec.sentText ?? '') : null,
+          });
+          if (gate.insert !== true) {
+            let current = null;
+            try { current = rec.input.state.getSnapshot(); } catch { current = null; }
+            result.inserted = gate.action === 'keep-asr' && rec.insertionState?.asrApplied === true;
+            result.method = gate.action === 'keep-asr' ? 'kept-asr' : 'suggest-only';
+            result.beforeDraft = String(current?.draft ?? '');
+            result.afterDraft = result.beforeDraft;
+            result.beforeRevision = Number.isFinite(current?.draftRev) ? current.draftRev : null;
+            result.afterRevision = result.beforeRevision;
+            rec.insertionMethod = result.method;
+            rec.composerBeforeLength = result.beforeDraft.length;
+            rec.composerAfterLength = result.afterDraft.length;
+            rec.draftRevisionBefore = result.beforeRevision;
+            rec.draftRevisionAfter = result.afterRevision;
+            recordTake(rec, { outcome: gate.action === 'keep-asr' ? 'commit-gate-kept-asr' : 'commit-gate-suggest' });
+            return result;
+          }
+          try {
+            if (rec.streaming) {
+              const before = rec.input.state.getSnapshot();
+              const inserted = writeOwnedDraft(rec, resolveInput, inputActions, composeStreamDraft(rec.baseDraft, '', clean));
+              const after = inserted ? rec.input.state.getSnapshot() : before;
+              result.inserted = inserted === true;
+              result.method = 'streaming-replace';
+              result.beforeDraft = String(before?.draft ?? '');
+              result.afterDraft = String(after?.draft ?? '');
+              result.beforeRevision = Number.isFinite(before?.draftRev) ? before.draftRev : null;
+              result.afterRevision = Number.isFinite(after?.draftRev) ? after.draftRev : null;
+            } else if (ownsDraft(rec, resolveInput)) {
+              const measured = insertTakeDraft({
+                input: rec.input, inputActions, text: clean,
+                insertion: rec.insertion, insertionDraft: rec.insertionDraft,
+              });
+              result.inserted = measured.applied === true;
+              result.method = measured.method;
+              result.beforeDraft = measured.beforeDraft;
+              result.afterDraft = measured.afterDraft;
+              result.beforeRevision = measured.beforeRevision;
+              result.afterRevision = measured.afterRevision;
+            }
+          } catch { result.inserted = false; }
+          rec.insertionMethod = result.method;
+          rec.composerBeforeLength = result.beforeDraft.length;
+          rec.composerAfterLength = result.afterDraft.length;
+          rec.draftRevisionBefore = result.beforeRevision;
+          rec.draftRevisionAfter = result.afterRevision;
+          if (result.inserted) {
+            let snapshot = null;
+            try { snapshot = rec.input.state.getSnapshot(); } catch { snapshot = null; }
+            if (snapshot) { rec.ownedRevision = snapshot.draftRev; rec.ownedDraft = snapshot.draft; rec.conflict = false; }
+            commitAsr(rec.insertionState, clean, snapshot?.draft ?? result.afterDraft, snapshot?.draftRev ?? result.afterRevision);
+            recordTake(rec, { outcome: 'draft-committed' });
+          }
+          return result;
+        };
+        // Direct pipeline upload: one whole-recording upload. With the job
+        // route the final ASR draft lands first and releases Send; the Gemma
+        // correction continues in the background as a replace-or-suggest offer.
+        // A failure before ASR falls back to the existing windowed direct ASR.
+        if (rec.pipelineEnabled) {
+          const publishCommitted = (text, flags = {}) => {
+            const degraded = flags.degraded === true;
+            const duplicate = flags.duplicate === true;
+            if (limitSeconds != null) diagnostics.lastRecordingLimit = { seconds: limitSeconds, outcome: 'draft' };
+            publish(rec.streaming && limitSeconds == null
+              ? { phase: 'idle', message: '', elapsed: 0, sessionId: null, degraded, duplicate }
+              : { phase: 'done', message: String(text ?? ''), elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+            if (limitSeconds == null) clearStatusSoon(rec.sessionId, 4000);
+          };
+          const applyAsrStage = (asrPayload) => {
+            if (rec.requests.signal.aborted || rec.generation !== recordingGenerationRef.current) return false;
+            if (rec.counters) rec.counters.asrStageCallbacks += 1;
+            // Exactly once per take: a repeated callback, a repeated poll or a
+            // second finish route returns the committed state instead of inserting.
+            if (!claimAsrStage(rec.insertionState)) return rec.asrSendable === true;
+            const asr = classifyJobAsr(asrPayload, { sentText: rec.handoff === 'sent' ? rec.sentText : null });
+            const degraded = asr.degraded === true;
+            const duplicate = asr.duplicate === true;
+            if (asrPayload?.dedup) diagnostics.lastDedup = asrPayload.dedup;
+            if (asr.kind === 'empty') {
+              if (rec.handoff !== 'sent') {
+                fail(rec.sessionId, tRef.current('error.empty'), limitSeconds, false);
+                recordTake(rec, { outcome: 'asr-empty' });
+                return false;
+              }
+              failedFinalRef.current = null;
+              publish({ phase: 'suggestionEmpty', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded });
+              clearStatusSoon(rec.sessionId, 8000);
+              rec.asrSendable = true;
+              recordTake(rec, { outcome: 'asr-empty-sent' });
+              return true;
+            }
+            rec.asrText = asr.text;
+            if (rec.handoff === 'sent') {
+              // The message already left the composer; ASR is a hint, never a rewrite.
+              failedFinalRef.current = null;
+              correctionRef.current = rec;
+              publish(asr.kind === 'confirmed'
+                ? { phase: 'correcting', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate }
+                : { phase: 'suggestion', message: asr.text, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              rec.asrSendable = true;
+              recordTake(rec, { outcome: 'asr-sent' });
+              return true;
+            }
+            let inserted = false;
+            let measurement = null;
+            try {
+              if (rec.streaming) {
+                // Streaming always replaces the whole owned draft: the preview
+                // text and the base draft are never concatenated with the ASR text.
+                const before = rec.input.state.getSnapshot();
+                inserted = writeOwnedDraft(rec, resolveInput, inputActions, composeStreamDraft(rec.baseDraft, '', asr.text));
+                const after = inserted ? rec.input.state.getSnapshot() : before;
+                measurement = {
+                  method: 'streaming-replace',
+                  beforeDraft: String(before?.draft ?? ''),
+                  afterDraft: String(after?.draft ?? ''),
+                  beforeRevision: Number.isFinite(before?.draftRev) ? before.draftRev : null,
+                  afterRevision: Number.isFinite(after?.draftRev) ? after.draftRev : null,
+                  applied: inserted === true,
+                  confirmed: inserted === true,
+                };
+              } else if (ownsDraft(rec, resolveInput)) {
+                measurement = insertTakeDraft({
+                  input: rec.input, inputActions, text: asr.text,
+                  insertion: rec.insertion, insertionDraft: rec.insertionDraft,
+                });
+                inserted = measurement.applied === true;
+              }
+            } catch { inserted = false; }
+            rec.insertionMethod = measurement?.method ?? 'none';
+            rec.composerBeforeLength = typeof measurement?.beforeDraft === 'string' ? measurement.beforeDraft.length : null;
+            rec.composerAfterLength = typeof measurement?.afterDraft === 'string' ? measurement.afterDraft.length : null;
+            rec.draftRevisionBefore = Number.isFinite(measurement?.beforeRevision) ? measurement.beforeRevision : null;
+            rec.draftRevisionAfter = Number.isFinite(measurement?.afterRevision) ? measurement.afterRevision : null;
+            // Send waits for ASR only, never for the background correction.
+            failedFinalRef.current = null;
+            correctionRef.current = rec;
+            if (!inserted) {
+              if (limitSeconds != null) diagnostics.lastRecordingLimit = { seconds: limitSeconds, outcome: 'ready-to-insert' };
+              publish({ phase: 'pending', message: asr.text, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              recordTake(rec, { outcome: 'asr-pending' });
+              return false;
+            }
+            let snapshot = null;
+            try { snapshot = rec.input.state.getSnapshot(); } catch { snapshot = null; }
+            if (snapshot) {
+              rec.ownedRevision = snapshot.draftRev;
+              rec.ownedDraft = snapshot.draft;
+              rec.conflict = false;
+            }
+            // The ledger learns the exact draft it wrote; the correction may
+            // replace only that value and never appends next to it.
+            commitAsr(rec.insertionState, asr.text,
+              snapshot?.draft ?? measurement?.afterDraft ?? null,
+              snapshot?.draftRev ?? measurement?.afterRevision ?? null);
+            rec.asrSendable = true;
+            publish({ phase: 'correcting', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+            recordTake(rec, { outcome: 'asr-applied' });
+            return true;
+          };
+          const replaceInsertedDraft = (corrected) => {
+            // Only an applied ASR insertion may be replaced, and only through
+            // the same channel that wrote it.
+            if (rec.insertionState?.asrApplied !== true) return false;
+            if (rec.insertionMethod === 'streaming-replace') {
+              return writeOwnedDraft(rec, resolveInput, inputActions, composeStreamDraft(rec.baseDraft, '', corrected));
+            }
+            if (rec.insertionMethod !== 'insertion') return false;
+            const insertion = rec.insertion;
+            if (!insertion || !Number.isFinite(insertion.start) || !Number.isFinite(insertion.end)) return false;
+            const source = String(rec.insertionDraft ?? '');
+            const fragment = withSpacing(corrected, source, insertion);
+            const target = source.slice(0, insertion.start) + fragment + source.slice(insertion.end);
+            return writeOwnedDraft(rec, resolveInput, inputActions, target);
+          };
+          const applyCorrectionStage = (finalPayload) => {
+            if (!mountedRef.current || rec.requests.signal.aborted) return;
+            if (rec.generation !== recordingGenerationRef.current) return;
+            if (rec.counters) rec.counters.correctionStageCallbacks += 1;
+            if (correctionRef.current === rec) correctionRef.current = null;
+            // One correction per take, even if the completion promise, a poll
+            // and an ack racing each other all deliver a final payload.
+            if (!claimCorrectionStage(rec.insertionState)) return;
+            const sentNow = rec.handoff === 'sent';
+            if (!sentNow && !rec.asrText) return;
+            const degraded = finalPayload?.status === 'error' ||
+              (typeof finalPayload?.fallback === 'string' && finalPayload.fallback !== 'none');
+            const duplicate = finalPayload?.dedup?.status === 'duplicate';
+            if (finalPayload?.dedup) diagnostics.lastDedup = finalPayload.dedup;
+            let owned = false;
+            let currentDraft = '';
+            if (!sentNow) {
+              try { owned = ownsDraft(rec, resolveInput); currentDraft = rec.input.state.getSnapshot().draft; } catch { owned = false; }
+            }
+            const correctedRaw = String(finalPayload?.correctedText ?? '').trim() || String(finalPayload?.text ?? '').trim();
+            // Structural guard: a correction that is just the clean ASR text
+            // repeated is offered, never written over the good draft.
+            const guard = correctionGuard({
+              asrText: rec.asrText ?? '',
+              correctedText: correctedRaw,
+              sentText: sentNow ? String(rec.sentText ?? '') : null,
+            });
+            rec.correctionTextLength = correctedRaw.length;
+            rec.correctionDuplicateHint = guard.hint;
+            const decision = correctionStageDecision({
+              asrText: rec.asrText ?? '',
+              asrDraft: rec.insertionState?.asrApplied === true ? (rec.insertionState.asrDraft ?? null) : null,
+              correctedText: correctedRaw,
+              sentText: sentNow ? rec.sentText : null,
+              ownsDraft: owned,
+              currentDraft,
+            });
+            rec.correctionDecision = decision.kind;
+            if (sentNow) {
+              failedFinalRef.current = null;
+              const asrVisible = String(rec.asrText ?? '').trim();
+              const sentAudible = String(rec.sentText ?? '').trim();
+              if (decision.kind === 'confirmed' || decision.kind === 'empty') {
+                // A degraded correction may still offer text that differs from
+                // the message that left; identical text is not an offer.
+                if (degraded && asrVisible && asrVisible !== sentAudible) {
+                  publish({ phase: 'suggestion', message: asrVisible, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+                } else {
+                  publish({ phase: 'idle', message: '', elapsed: 0, sessionId: null, degraded, duplicate });
+                  clearStatusSoon(rec.sessionId, 4000);
+                }
+                recordTake(rec, { outcome: 'correction-confirmed-sent' });
+                return;
+              }
+              publish({ phase: 'suggestion', message: decision.text, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              recordTake(rec, { outcome: 'correction-suggestion-sent' });
+              return;
+            }
+            if (decision.kind === 'replace' && guard.allow !== true) {
+              // Keep the clean ASR draft. A structurally blocked candidate is
+              // NOT offered as an insertable correction: only a read-only notice.
+              rec.blockedCorrection = true;
+              try { rec.composerFinalLength = String(rec.input.state.getSnapshot()?.draft ?? '').length; } catch { rec.composerFinalLength = null; }
+              publish({ phase: 'blocked', message: '', blockedReason: guard.reason || 'structural_duplicate', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              recordTake(rec, { outcome: 'correction-blocked-' + guard.reason });
+              return;
+            }
+            if (decision.kind === 'replace') {
+              let replaced = false;
+              try { replaced = replaceInsertedDraft(decision.text); } catch { replaced = false; }
+              if (replaced) {
+                rec.asrText = decision.text;
+                let snapshot = null;
+                try { snapshot = rec.input.state.getSnapshot(); } catch { snapshot = null; }
+                rec.ownedRevision = snapshot?.draftRev ?? rec.ownedRevision;
+                rec.ownedDraft = snapshot?.draft ?? rec.ownedDraft;
+                commitCorrection(rec.insertionState, decision.text);
+                rec.correctionDraft = snapshot ? String(snapshot.draft ?? '') : null;
+                rec.composerFinalLength = snapshot ? String(snapshot.draft ?? '').length : null;
+                publishCommitted(decision.text, { degraded, duplicate });
+                recordTake(rec, { outcome: 'correction-replaced' });
+                return;
+              }
+            }
+            if (decision.kind === 'confirmed' || decision.kind === 'empty' || decision.kind === 'keepAsr') {
+              try { rec.composerFinalLength = String(rec.input.state.getSnapshot()?.draft ?? '').length; } catch { rec.composerFinalLength = null; }
+              if (rec.insertionState?.asrApplied === true) publishCommitted(rec.asrText, { degraded, duplicate });
+              else publish({ phase: 'pending', message: rec.asrText, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              recordTake(rec, { outcome: 'correction-kept-asr' });
+              return;
+            }
+            // User-edited or conflicting drafts only ever receive an offer.
+            try { rec.composerFinalLength = String(rec.input.state.getSnapshot()?.draft ?? '').length; } catch { rec.composerFinalLength = null; }
+            publish({ phase: 'suggestion', message: decision.text, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+            recordTake(rec, { outcome: 'correction-suggestion' });
+          };
+          let asrSendable = false;
+          try {
+            const uploaded = await pipelineJobFinal(rec, {
+              onAsrStage: (asrPayload) => { asrSendable = applyAsrStage(asrPayload); return asrSendable; },
+              onCorrectionStage: (finalPayload) => applyCorrectionStage(finalPayload),
+            });
+            if (!isCurrent()) return false;
+            if (uploaded.kind === 'job') {
+              // The ASR draft is committed; the correction finishes in the
+              // background. A second finish route reads the same committed state.
+              if (rec.fallbackPath === 'none' || !rec.fallbackPath) rec.fallbackPath = 'job';
+              return rec.asrSendable === true || asrSendable === true;
+            }
+            // A sync/direct result is only admissible while nothing was inserted.
+            if (rec.fallbackPath === 'none' || !rec.fallbackPath) rec.fallbackPath = 'sync';
+            const classified = classifyPipelineResult(uploaded.result, { sentText: sent ? rec.sentText : null });
+            const degraded = classified.degraded === true;
+            const duplicate = classified.dedup?.status === 'duplicate';
+            diagnostics.lastDedup = classified.dedup;
+            if (classified.kind === 'empty') {
+              if (!sent) { fail(rec.sessionId, tRef.current('error.empty'), limitSeconds, false); return false; }
+              failedFinalRef.current = null;
+              publish({ phase: 'suggestionEmpty', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded });
+              clearStatusSoon(rec.sessionId, 8000);
+              return true;
+            }
+            const transcript = classified.text;
+            if (sent) {
+              // The message already left the composer; a correction is only a
+              // suggestion and must never rewrite what was sent.
+              failedFinalRef.current = null;
+              if (classified.kind === 'confirmed') {
+                publish({ phase: 'idle', message: '', elapsed: 0, sessionId: null, degraded, duplicate });
+                clearStatusSoon(rec.sessionId, 4000);
+                return true;
+              }
+              publish({ phase: 'suggestion', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              return true;
+            }
+            const inserted = commitDraftText(transcript).inserted;
+            failedFinalRef.current = null;
+            if (!inserted) {
+              if (limitSeconds != null) diagnostics.lastRecordingLimit = { seconds: limitSeconds, outcome: 'ready-to-insert' };
+              publish({ phase: 'pending', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+              return false;
+            }
+            if (limitSeconds != null) diagnostics.lastRecordingLimit = { seconds: limitSeconds, outcome: 'draft' };
+            publish(rec.streaming && limitSeconds == null
+              ? { phase: 'idle', message: '', elapsed: 0, sessionId: null, degraded, duplicate }
+              : { phase: 'done', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, duplicate });
+            if (limitSeconds == null) clearStatusSoon(rec.sessionId, 4000);
+            return true;
+          } catch (error) {
+            pipelineCancelJob(rec);
+            if (!isCurrent()) return false;
+            if (rec.requests.signal.aborted) return false;
+            // A job failure after the ASR draft was committed must not start a
+            // second final ASR: the draft is already in the composer and the
+            // commit gate would refuse to insert it again.
+            const plan = fallbackDecision({
+              asrApplied: rec.insertionState?.asrApplied === true,
+              fallbackDirect: rec.pipeline?.fallbackDirectAsr !== false,
+            });
+            if (plan === 'suppress-asr-applied') {
+              rec.fallbackPath = 'none';
+              rec.degraded = 'correction';
+              diagnostics.lastPipeline = { mode: 'correction-only', reason: error.code ?? 'pipeline_error' };
+              recordTake(rec, { outcome: 'fallback-suppressed-asr-applied' });
+              if (rec.insertionState?.asrApplied === true) publishCommitted(rec.asrText, { degraded: true });
+              return true;
+            }
+            if (plan === 'fail' || !shouldFallbackToDirect(error, { fallbackDirect: true })) {
+              const empty = error.code === 'empty';
+              fail(rec.sessionId, empty ? tRef.current('error.empty') : tRef.current('error.rigFinal'), limitSeconds);
+              return false;
+            }
+            rec.degraded = 'direct';
+            rec.fallbackPath = 'direct-after-job';
+            diagnostics.lastPipeline = { mode: 'direct', reason: error.code ?? 'pipeline_error' };
+            publish({ phase: sent ? 'correcting' : 'processing', message: '', elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded: true });
+          }
         }
         try {
           if (!rec.finalDecode) {
@@ -1155,22 +2000,24 @@ window.__ModuleLoader__.load({
           if (!isCurrent()) return false;
           const { text: transcript, uncertain: uncertainFinal } = result;
           if (!transcript) { fail(rec.sessionId, tRef.current('error.empty'), limitSeconds, false); return false; }
-          let inserted = false;
-          try {
-            inserted = rec.streaming
-              ? writeOwnedDraft(rec, resolveInput, inputActions, composeStreamDraft(rec.baseDraft, '', transcript))
-              : ownsDraft(rec, resolveInput) && insertTranscript(transcript, rec.insertion, inputActions, rec.insertionDraft);
-          } catch { /* Preserve the final transcript for explicit insertion. */ }
+          const degraded = rec.degraded === 'direct';
+          if (sent) {
+            // Direct fallback also honours the handoff: suggest, never rewrite.
+            failedFinalRef.current = null;
+            publish({ phase: transcript.trim() === String(rec.sentText ?? '').trim() ? 'idle' : 'suggestion', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, degraded, uncertainFinal });
+            return true;
+          }
+          const inserted = commitDraftText(transcript).inserted;
           failedFinalRef.current = null;
           if (!inserted) {
             if (limitSeconds != null) diagnostics.lastRecordingLimit = { seconds: limitSeconds, outcome: 'ready-to-insert' };
-            publish({ phase: 'pending', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, uncertainFinal });
+            publish({ phase: 'pending', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, uncertainFinal, degraded });
             return false;
           }
           if (limitSeconds != null) diagnostics.lastRecordingLimit = { seconds: limitSeconds, outcome: 'draft' };
           publish(rec.streaming && limitSeconds == null && !uncertainFinal
-            ? { phase: 'idle', message: '', elapsed: 0, sessionId: null }
-            : { phase: 'done', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, uncertainFinal });
+            ? { phase: 'idle', message: '', elapsed: 0, sessionId: null, degraded }
+            : { phase: 'done', message: transcript, elapsed: rec.duration, sessionId: rec.sessionId, limitSeconds, uncertainFinal, degraded });
           if (limitSeconds == null && !uncertainFinal) clearStatusSoon(rec.sessionId, 4000);
           return !uncertainFinal; // Keep recovered text, but do not send without review.
         } catch (error) {
@@ -1185,7 +2032,36 @@ window.__ModuleLoader__.load({
         }
       }, [clearStatusSoon, fail, inputActions, resolveInput]);
 
+      // One finish execution per take. Stop, Send, the recording limit and a
+      // repeated stop share one promise; only an explicit retry after a failed
+      // attempt may start a new execution and re-action the stages.
+      const finishRecording = useCallback((early = false) => {
+        const rec = recRef.current || failedFinalRef.current;
+        if (!rec) {
+          if (startingRef.current) {
+            releaseStartup(startingRef.current);
+            startingRef.current = null;
+            if (store.state.sessionId === sessionId) publish({ phase: 'idle', message: '', elapsed: 0, sessionId: null });
+            return Promise.resolve(true);
+          }
+          return Promise.resolve(false);
+        }
+        if (rec.finishPromise) {
+          if (rec.counters) rec.counters.finishCalls += 1;
+          return rec.finishPromise;
+        }
+        if (rec.counters) rec.counters.finishCalls += 1;
+        if (rec.finishResult !== undefined && rec.finishResult !== true) resetTakeStages(rec.insertionState);
+        const promise = runFinish(rec, early);
+        rec.finishPromise = promise;
+        promise.then((result) => { rec.finishResult = result; }, () => { rec.finishResult = false; })
+          .then(() => { if (rec.finishPromise === promise) rec.finishPromise = null; });
+        return promise;
+      }, [runFinish, sessionId]);
+
       const stop = useCallback(() => {
+        const rec = recRef.current || failedFinalRef.current;
+        if (rec?.counters) rec.counters.stopCalls += 1;
         if (finishingRef.current) return finishingRef.current;
         const result = finishRecording();
         finishingRef.current = result;
@@ -1194,6 +2070,158 @@ window.__ModuleLoader__.load({
         return result;
       }, [finishRecording]);
 
+      // Early send: the live preview draft is already in the composer, so the
+      // message may leave before the pipeline correction. Capture stops
+      // synchronously; the final decode continues in the background and may
+      // only offer a suggestion afterwards.
+      const earlySendWanted = useCallback(() => {
+        const rec = recRef.current;
+        if (!rec || rec.active !== true) return false;
+        return earlySendPlan({
+          enabled: rec.earlySend === true,
+          recording: rec.active === true,
+          streaming: rec.streaming === true,
+          draft: rec.input.state.getSnapshot().draft,
+          baseDraft: rec.baseDraft,
+        }) === 'early';
+      }, []);
+
+      const beginEarlySend = useCallback(() => {
+        const rec = recRef.current;
+        if (!rec || rec.active !== true || rec.handoff !== 'owned' || !earlySendWanted()) return false;
+        const snapshot = rec.input.state.getSnapshot();
+        rec.sentText = String(snapshot.draft ?? '');
+        rec.handoff = 'sent';
+        // The 30-second review countdown must not arm on a message that left.
+        reviewBlockedRef.current = true;
+        reviewRef.current?.cancel('sent');
+        activeChangeRef.current?.(false);
+        // finishRecording closes the tracks/processor before its first await.
+        void finishRecording(true).catch(() => {});
+        return true;
+      }, [earlySendWanted, finishRecording]);
+      earlySendRef.current = earlySendWanted;
+      beginEarlySendRef.current = beginEarlySend;
+
+      // Manual pending/correction chips: one take gets at most one manual
+      // commit. The ledger is separate from the UI phase, keyed by takeId and
+      // source, and a repeat click that sees applying/applied cannot touch the
+      // composer. A correction never appends to an applied ASR: it replaces the
+      // ASR span or fails closed.
+      const applyManualCorrection = (rec, text, input, inputActions, settle) => {
+        const value = String(text ?? '').trim();
+        if (!value) return false;
+        let before = null;
+        try { before = input.state.getSnapshot(); } catch { return false; }
+        const draft = String(before?.draft ?? '');
+        const revision = Number.isFinite(before?.draftRev) ? before.draftRev : null;
+        if (rec.insertionState?.asrApplied === true) {
+          const asrDraft = typeof rec.insertionState.asrDraft === 'string' ? rec.insertionState.asrDraft : null;
+          if (asrDraft === null || draft !== asrDraft) {
+            // The composer no longer holds exactly what ASR wrote. Only a
+            // message that already left the composer may take a caret insert;
+            // an edited draft fails closed instead of appending a duplicate.
+            if (rec.handoff !== 'sent') return false;
+            const measured = insertTakeDraft({ input, inputActions, text: value, insertion: rec.insertion, insertionDraft: rec.insertionDraft });
+            settle(measured.afterDraft, measured.afterRevision);
+            return measured.applied === true;
+          }
+          let target = null;
+          if (rec.insertionMethod === 'streaming-replace') {
+            target = composeStreamDraft(rec.baseDraft, '', value);
+          } else if (rec.insertionMethod === 'insertion') {
+            const insertion = rec.insertion;
+            if (!insertion || !Number.isFinite(insertion.start) || !Number.isFinite(insertion.end)) return false;
+            const source = String(rec.insertionDraft ?? '');
+            target = source.slice(0, insertion.start) + withSpacing(value, source, insertion) + source.slice(insertion.end);
+          }
+          if (typeof target !== 'string') return false;
+          if (target !== draft) {
+            try { inputActions.setDraft(target); } catch { return false; }
+            let after = null;
+            try { after = input.state.getSnapshot(); } catch { after = null; }
+            settle(after?.draft, after?.draftRev);
+            if (String(after?.draft ?? '') === draft) return false;
+            rec.ownedDraft = String(after?.draft ?? '');
+            rec.ownedRevision = after?.draftRev ?? rec.ownedRevision;
+            rec.conflict = false;
+            commitCorrection(rec.insertionState, value);
+            rec.correctionDraft = String(after?.draft ?? '');
+            return true;
+          }
+          settle(draft, revision);
+          return true;
+        }
+        const measured = insertTakeDraft({ input, inputActions, text: value, insertion: rec.insertion, insertionDraft: rec.insertionDraft });
+        settle(measured.afterDraft, measured.afterRevision);
+        return measured.applied === true;
+      };
+
+      const runManualInsert = useCallback((source) => {
+        const rec = manualTakeRef.current;
+        const ledger = rec?.manualInsertState;
+        if (!ledger || (source !== 'pending' && source !== 'correction')) return false;
+        ledger.clicks += 1; // every click, including ignored repeats
+        if (!beginManualInsert(ledger, source)) { recordTake(rec); return false; }
+        const snapshot = store.state;
+        const input = rec.input;
+        const readDraft = () => { try { return input.state.getSnapshot(); } catch { return null; } };
+        const before = readDraft();
+        const beforeDraft = String(before?.draft ?? '');
+        const beforeRevision = Number.isFinite(before?.draftRev) ? before.draftRev : null;
+        let afterDraft = beforeDraft;
+        let afterRevision = beforeRevision;
+        const settle = (draft, revision) => {
+          afterDraft = String(draft ?? '');
+          if (Number.isFinite(revision)) afterRevision = revision;
+        };
+        let ok = false;
+        let reason = '';
+        try {
+          if (snapshot.sessionId !== rec.sessionId) reason = 'session_mismatch';
+          else if (source === 'pending') {
+            if (snapshot.phase !== 'pending') reason = 'phase_mismatch';
+            else {
+              const measured = insertTakeDraft({
+                input, inputActions, text: snapshot.message,
+                insertion: rec.insertion, insertionDraft: rec.insertionDraft,
+              });
+              ok = measured.applied === true;
+              settle(measured.afterDraft, measured.afterRevision);
+              if (!ok) reason = 'insert_failed';
+            }
+          } else if (snapshot.phase !== 'suggestion') reason = 'phase_mismatch';
+          else if (rec.blockedCorrection === true) reason = 'structural_duplicate';
+          else ok = applyManualCorrection(rec, snapshot.message, input, inputActions, settle) === true;
+        } catch { ok = false; reason = reason || 'exception'; }
+        if (!ok && !reason) reason = 'insert_failed';
+        try { const after = readDraft(); settle(after?.draft, after?.draftRev); } catch { /* Keep the measurement. */ }
+        finishManualInsert(ledger, {
+          ok, text: ok ? String(snapshot.message ?? '') : '',
+          revision: afterRevision, beforeRevision,
+          beforeLength: beforeDraft.length, afterLength: afterDraft.length,
+          reason,
+        });
+        rec.composerFinalLength = afterDraft.length;
+        recordTake(rec);
+        if (ok) {
+          publish({
+            phase: 'done', message: snapshot.message, elapsed: 0, sessionId: rec.sessionId,
+            limitSeconds: snapshot.limitSeconds ?? null, uncertainFinal: snapshot.uncertainFinal === true,
+            degraded: snapshot.degraded, duplicate: snapshot.duplicate === true,
+          });
+        } else {
+          publish({
+            phase: snapshot.phase, message: snapshot.message, elapsed: snapshot.elapsed,
+            sessionId: snapshot.sessionId, limitSeconds: snapshot.limitSeconds ?? null,
+            uncertainFinal: snapshot.uncertainFinal === true, degraded: snapshot.degraded,
+            duplicate: snapshot.duplicate === true,
+          });
+        }
+        return ok;
+      }, [inputActions]);
+      manualInsertRef.current = runManualInsert;
+
       const cancel = useCallback(async () => {
         const cancelledGeneration = ++recordingGenerationRef.current;
         reviewRef.current?.cancel('cancelled');
@@ -1201,6 +2229,9 @@ window.__ModuleLoader__.load({
         startingRef.current = null;
         failedFinalRef.current?.requests.abort();
         failedFinalRef.current = null;
+        const staleCorrection = correctionRef.current;
+        correctionRef.current = null;
+        if (staleCorrection) { staleCorrection.requests.abort(); pipelineCancelJob(staleCorrection); }
         const rec = recRef.current;
         if (!rec) {
           if (store.state.sessionId === sessionId) publish({ phase: 'idle', message: '', elapsed: 0, sessionId: null });
@@ -1208,6 +2239,8 @@ window.__ModuleLoader__.load({
         }
         rec.active = false;
         rec.requests.abort();
+        discardOpusCapture(rec.opus);
+        rec.opus = null;
         activeChangeRef.current?.(false);
         window.clearInterval(rec.streamTimer);
         recRef.current = null;
@@ -1267,6 +2300,9 @@ window.__ModuleLoader__.load({
         const input = resolveInput(sessionId);
         if (!input || !['plain', 'claimed'].includes(input.state.getSnapshot().phase)) return;
         failedFinalRef.current = null; // A new recording explicitly replaces any failed raw take.
+        const staleCorrection = correctionRef.current;
+        correctionRef.current = null;
+        if (staleCorrection) { staleCorrection.requests.abort(); pipelineCancelJob(staleCorrection); }
         reviewRef.current?.cancel('new-recording');
         // A hold must own startup immediately, even while a previous composer is closing.
         const token = { generation: ++recordingGenerationRef.current };
@@ -1288,6 +2324,7 @@ window.__ModuleLoader__.load({
             return;
           }
           if (!isCurrent()) return;
+          pipelineFlags = status.pipeline ?? null;
 
           if (!status?.ready) {
             publish({ phase: 'idle', message: '', elapsed: 0, sessionId: null });
@@ -1411,6 +2448,13 @@ window.__ModuleLoader__.load({
             publish({ phase: 'recording', message: '', elapsed, sessionId });
           }, 250);
 
+          // A parallel Opus capture only exists for the direct pipeline upload.
+          // The classic path keeps using PCM windows and pays no extra encoder.
+          const opus = status.pipeline?.enabled === true ? startOpusCapture(stream) : null;
+          token.opus = opus;
+          // One identity for the whole take: it owns the exactly-once flags,
+          // the job memo and the finish memo.
+          const takeId = window.crypto.randomUUID();
           recRef.current = {
             stream,
             microphoneLabel,
@@ -1419,6 +2463,15 @@ window.__ModuleLoader__.load({
             processor,
             gain,
             chunks,
+            opus: token.opus ?? null,
+            opusBlob: null,
+            pipeline: status.pipeline ?? null,
+            pipelineEnabled: status.pipeline?.enabled === true,
+            earlySend: status.pipeline?.earlySend === true,
+            handoff: 'owned',
+            sentText: null,
+            degraded: null,
+            duplicate: false,
             startedAt,
             timer,
             insertion,
@@ -1428,7 +2481,21 @@ window.__ModuleLoader__.load({
             baseDraft,
             input,
             generation: token.generation,
-            takeId: window.crypto.randomUUID(),
+            takeId,
+            insertionState: createTakeInsertion(takeId),
+            manualInsertState: createManualInsertState(takeId),
+            blockedCorrection: false,
+            counters: { stopCalls: 0, finishCalls: 0, submitCalls: 0, asrStageCallbacks: 0, correctionStageCallbacks: 0 },
+            finishPromise: null,
+            finishResult: undefined,
+            jobPromise: null,
+            asrSendable: false,
+            insertionMethod: 'none',
+            composerBeforeLength: null,
+            composerAfterLength: null,
+            draftRevisionBefore: null,
+            draftRevisionAfter: null,
+            jobDraftDuplicateHint: null,
             backend: status.backend,
             requestSequence: 0,
             previewRequest: createPreviewBarrier(),
@@ -1440,10 +2507,12 @@ window.__ModuleLoader__.load({
             streamTimer: 0,
             active: true,
           };
+          manualTakeRef.current = recRef.current;
           // The active recording now owns these resources; startup cancellation
           // owns only resources still awaiting permission/audio-context readiness.
           token.stream = null;
           token.context = null;
+          token.opus = null;
           if (streaming) {
             recRef.current.streamTimer = window.setInterval(() => {
               void streamPartial();
@@ -1466,11 +2535,16 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const control = {
           start: () => startRef.current?.(), stop: () => stopRef.current?.(), cancel: () => cancelRef.current?.(),
+          manualState: () => manualTakeRef.current?.manualInsertState ?? null,
+          manualInsert: source => manualInsertRef.current?.(source) === true,
           discard: () => {
             recordingGenerationRef.current += 1;
             reviewBlockedRef.current = true;
             failedFinalRef.current?.requests.abort();
             failedFinalRef.current = null;
+            const staleCorrection = correctionRef.current;
+            correctionRef.current = null;
+            if (staleCorrection) { staleCorrection.requests.abort(); pipelineCancelJob(staleCorrection); }
             reviewRef.current?.cancel('cancelled');
           },
         };
@@ -1526,7 +2600,7 @@ window.__ModuleLoader__.load({
       }, [sendLabels, resolveInput, sessionId, inputActions, canRecord, props.locked]);
 
       const recording = state.phase === 'recording' && state.sessionId === sessionId;
-      const busy = (state.phase === 'processing' || state.phase === 'starting') && state.sessionId === sessionId;
+      const busy = (state.phase === 'processing' || state.phase === 'starting' || state.phase === 'correcting') && state.sessionId === sessionId;
       const pending = state.phase === 'pending' && state.sessionId === sessionId;
       const actionLabel = recording ? t('mic.stop') : pending ? t('mic.pending') : busy ? t('mic.processing') : (props.micLabel || t('mic.start'));
       const title = `${actionLabel} · ${t('mic.current', { name: (recording && recRef.current?.microphoneLabel) || micLabels.current })}`;
@@ -1643,27 +2717,53 @@ window.__ModuleLoader__.load({
       const isPending = state.phase === 'pending';
       const isReview = state.phase === 'review';
       const isRecording = state.phase === 'recording';
+      const isCorrecting = state.phase === 'correcting';
+      const isSuggestion = state.phase === 'suggestion';
+      const isSuggestionEmpty = state.phase === 'suggestionEmpty';
+      const isBlocked = state.phase === 'blocked';
+      const control = voiceControls.get(sessionId);
+      const manual = control?.manualState?.() ?? null;
+      const manualSpent = Boolean(manual) && manual.status !== 'idle';
       const limitReached = state.limitSeconds != null;
       const time = limitReached ? recordingLimitLabel(state.limitSeconds) : '';
       const warning = state.uncertainFinal ? t('status.finalUncertain') : '';
+      const notes = [];
+      if (state.degraded === 'direct') notes.push(t('status.directFallback'));
+      else if (state.degraded) notes.push(t('status.degraded'));
+      if (state.duplicate) notes.push(t('status.duplicate'));
       const text = limitReached ? t(isDone ? 'status.limitDone' : isPending ? 'status.limitPending' : isError ? 'status.limitFailed' : 'status.limitProcessing',
         { time, text: preview(state.message), error: state.message })
         : isReview ? t('status.autoSend', { seconds: state.remaining }) : isError
         ? state.message
-        : isRecording
-          ? t('status.recording', { seconds: Math.floor(state.elapsed) })
-          : isDone
-            ? t('status.done', { text: preview(state.message) })
-            : isPending
-              ? t('status.pending', { text: preview(state.message) })
-              : t('status.processing');
+        : isSuggestion
+          ? t('status.suggestion', { text: preview(state.message) })
+          : isBlocked
+            ? t('status.correctionBlocked')
+          : isSuggestionEmpty
+            ? t('status.suggestionEmpty')
+            : isCorrecting
+              ? t('status.correcting')
+              : isRecording
+                ? t('status.recording', { seconds: Math.floor(state.elapsed) })
+                : isDone
+                  ? t('status.done', { text: preview(state.message) })
+                  : isPending
+                    ? t('status.pending', { text: preview(state.message) })
+                    : t('status.processing');
+      const line = [text, warning, ...notes].filter(Boolean).join(' · ');
 
+      // Both chips go through the take's one-shot manual ledger. A repeated
+      // or rapid click is counted but never mutates the composer twice.
       const insertPending = () => {
-        if (!isPending) return;
-        if (insertTranscript(state.message, captureInsertion(inputActions), inputActions, draft)) {
-          if (limitReached) diagnostics.lastRecordingLimit = { seconds: state.limitSeconds, outcome: 'draft' };
-          publish({ phase: 'done', message: state.message, elapsed: 0, sessionId: state.sessionId, limitSeconds: state.limitSeconds, uncertainFinal: state.uncertainFinal });
+        if (!isPending || manualSpent) return;
+        if (control?.manualInsert?.('pending') === true && limitReached) {
+          diagnostics.lastRecordingLimit = { seconds: state.limitSeconds, outcome: 'draft' };
         }
+      };
+
+      const insertCorrection = () => {
+        if (!isSuggestion || manualSpent) return;
+        control?.manualInsert?.('correction');
       };
 
       return h(
@@ -1674,21 +2774,34 @@ window.__ModuleLoader__.load({
           'div',
           {
             key: 'status',
-            className: `dsh-lp-status${isRecording ? ' dsh-lp-status-rec' : ''}${isError ? ' dsh-lp-status-err' : ''}${isDone ? ' dsh-lp-status-ok' : ''}${isPending ? ' dsh-lp-status-pending' : ''}${limitReached ? ' dsh-lp-status-limit' : ''}${warning ? ' dsh-lp-status-uncertain' : ''}`,
+            className: `dsh-lp-status${isRecording ? ' dsh-lp-status-rec' : ''}${isError ? ' dsh-lp-status-err' : ''}${isDone ? ' dsh-lp-status-ok' : ''}${isPending || isSuggestion ? ' dsh-lp-status-pending' : ''}${limitReached ? ' dsh-lp-status-limit' : ''}${warning ? ' dsh-lp-status-uncertain' : ''}`,
             role: isError ? 'alert' : 'status',
             'aria-live': isError ? 'assertive' : 'polite',
           },
           h('span', { className: `dsh-lp-dot${isRecording ? ' dsh-lp-dot-rec' : ''}`, 'aria-hidden': true }),
-          h('span', { className: 'dsh-lp-status-text' }, warning ? `${text} ${warning}` : text),
+          h('span', { className: 'dsh-lp-status-text' }, line),
           isPending
             ? h(
                 'button',
                 {
                   type: 'button',
                   className: 'dsh-lp-insert',
+                  disabled: manualSpent,
                   onClick: insertPending,
                 },
                 t('status.insert'),
+              )
+            : null,
+          isSuggestion
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'dsh-lp-insert',
+                  disabled: manualSpent,
+                  onClick: insertCorrection,
+                },
+                t('status.insertCorrection'),
               )
             : null,
           isReview ? h('button', {
@@ -1701,7 +2814,7 @@ window.__ModuleLoader__.load({
             onPointerDown: event => { if (event.button === 0) event.preventDefault(); },
             onClick: () => { void voiceControls.get(sessionId)?.stop(); },
           }, t('status.retryFinal')) : null,
-          isError || isPending || ((limitReached || warning) && isDone)
+          isError || isPending || isSuggestion || isSuggestionEmpty || isBlocked || isCorrecting || ((limitReached || warning) && isDone)
             ? h(
                 'button',
                 {
@@ -1879,7 +2992,7 @@ window.__ModuleLoader__.load({
       return ReactDOM.createPortal(dialog, document.body);
     }
     return {
-      inject: ['slots', 'locale', 'sessions', 'conversation'],
+      inject: ['slots', 'locale', 'sessions', 'conversation', 'uiSession.sessionStatus'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICTS));
         ctx.effect(() => ctx.locale.register('local-parakeet.question', qvCopy));
@@ -1920,7 +3033,7 @@ window.__ModuleLoader__.load({
           const t = ctx.locale.bind('conversation');
           return ['input.send', 'input.send.queue', 'input.send.steer', 'input.continue', 'input.stop'].map(key => t(key));
         };
-        const RigSettings = createRigSettings(React, { api });
+        const RigSettings = createRigSettings(React, { api, diagnostics });
         ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: 'rig-asr', order: 65, label: 'Rig ASR' }, RigSettings));
         const questionVoice = createQuestionVoice(React, { MicButton: VoiceMic, StatusRow, locale: ctx.locale, controls: voiceControls });
         ctx.slots.inject('conversation.composer', () => ctx.slots.register({
@@ -1943,7 +3056,7 @@ window.__ModuleLoader__.load({
               if (input?.touchOnly && !touch) throw new Error('not-touch-page');
               const microphoneMenuLayout = microphoneMenuLayoutStatus();
               return {
-                version: '1.2.6', origin: window.location.origin, touch,
+                version: '1.4.2', origin: window.location.origin, touch,
                 secureContext: window.isSecureContext === true,
                 microphoneApi: typeof media?.getUserMedia === 'function',
                 microphoneListApi: typeof media?.enumerateDevices === 'function',
@@ -1957,6 +3070,18 @@ window.__ModuleLoader__.load({
                 lastTouchHold: diagnostics.lastTouchHold,
                 rigMaxRecordingSeconds: RIG_MAX_RECORDING_SECONDS,
                 lastRecordingLimit: diagnostics.lastRecordingLimit,
+                pipeline: pipelineFlags ? {
+                  enabled: pipelineFlags.enabled === true,
+                  codec: pipelineFlags.codec,
+                  dedupMode: pipelineFlags.dedupMode,
+                  earlySend: pipelineFlags.earlySend === true,
+                  asyncFinal: pipelineFlags.asyncFinal !== false,
+                  maxRecordingSeconds: pipelineFlags.maxRecordingSeconds,
+                } : null,
+                pipelineTokens: diagnostics.tokenIssues,
+                lastPipeline: diagnostics.lastPipeline,
+                lastDedup: diagnostics.lastDedup,
+                lastTake: diagnostics.lastTake,
               };
             },
           }), 'local-parakeet: read-only readiness');

@@ -1,6 +1,6 @@
 import z from '@deepseek-ai/schemastery';
 import { z as schema } from 'zod';
-import { installHost } from './host-runtime.js?rev=1.7.0';
+import { installHost } from './host-runtime.js?rev=1.7.2';
 import { createAttentionState } from './attention-state.js';
 
 export const Config = z.object({

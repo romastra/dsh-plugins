@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
           resolve(binding) { lifetimes.observe(binding); return {}; },
         }), 'draft-preservation: observe inputs');
         slots.inject('conversation.input.overlay', () => slots.register({
-          name: 'conversation.input.overlay', id: 'draft-preservation:1.0.0',
+          name: 'conversation.input.overlay', id: 'draft-preservation:1.1.1',
           inject: () => ({ lifetimes }),
         }, DraftPersistenceBridge));
         ctx.inject(['cordisInspect'], scope => {
@@ -41,7 +41,7 @@ window.__ModuleLoader__.load({
             },
             async query(method) {
               if (method !== 'status') throw new Error('Unknown method');
-              return { version: '1.0.0', origin: globalThis.location?.origin ?? null, presetReuseProtected: preset.active(), persistence: 'current-page-navigation', ...lifetimes.status() };
+              return { version: '1.1.1', origin: globalThis.location?.origin ?? null, presetReuseProtected: preset.active(), persistence: 'current-page-navigation', ...lifetimes.status() };
             },
           }), 'draft-preservation: inspect status');
         });

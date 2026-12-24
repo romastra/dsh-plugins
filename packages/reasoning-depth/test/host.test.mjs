@@ -1,23 +1,49 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply } from '../index.js';
-function setup({ reasoning = { defaultEffort: 'high', efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] }, projectionKind = 'sequenced' } = {}) {
+
+const REASONING = { defaultEffort: 'high', efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] };
+
+function setup({
+  reasoning = REASONING,
+  projectionKind = 'sequenced',
+  projectionSelection = { provider: 'codex', model: 'gpt', reasoningEffort: 'high' },
+  defaultSelection = { provider: 'other', model: 'fallback' },
+  brokenProviders = [],
+  models = [{ id: 'gpt', name: 'GPT' }],
+} = {}) {
   let tool;
   const writes = [];
-  const selected = { provider: 'codex', model: 'gpt', reasoningEffort: 'high' };
   const controller = {
-    async modelCatalog() { return { default: { provider: 'other', model: 'fallback' }, groups: [{ id: 'codex', models: [{ id: 'gpt', reasoning }] }] }; },
-    async projections() { return { kind: projectionKind, values: { modelSelection: { next: selected } } }; },
+    async projections() {
+      return { kind: projectionKind, values: projectionSelection === null ? {} : { modelSelection: { next: projectionSelection } } };
+    },
     async selectModel(value) { writes.push(value); return { selected: value }; },
   };
+  const llm = {
+    listProviders() {
+      return [{ id: 'codex', name: 'Codex' }, ...brokenProviders.map(id => ({ id, name: id }))];
+    },
+    async listModels(provider) {
+      if (brokenProviders.includes(provider)) throw new Error(`catalog unavailable for ${provider}`);
+      return models;
+    },
+    async resolveModelInfo(provider, model) {
+      return { provider, id: model, name: 'GPT', ...(reasoning === null ? {} : { reasoning }) };
+    },
+  };
+  const agentDefaultModel = { currentSelection() { return defaultSelection; } };
   apply({
     sessionController: controller,
+    llm,
+    agentDefaultModel,
     tools: { register(value) { tool = value; return () => {}; } },
     effect(callback) { return callback(); },
   });
   const exec = { agent: { id: 'own-session' }, signal: new AbortController().signal };
   return { tool, exec, writes };
 }
+
 test('get returns current session choices without mutating selection', async () => {
   const { tool, exec, writes } = setup();
   const result = await tool.execute({ action: 'get' }, exec);
@@ -56,4 +82,28 @@ test('does not expose a fake adjustable level for a model without reasoning', as
   assert.deepEqual((await tool.execute({ action: 'get' }, exec)).choices, []);
   await assert.rejects(tool.execute({ action: 'set', effort: 'low' }, exec), /does not advertise/);
   assert.equal(writes.length, 0);
+});
+test('falls back to the configured default selection when the session has none', async () => {
+  const { tool, exec } = setup({
+    projectionSelection: null,
+    defaultSelection: { provider: 'codex', model: 'gpt', reasoningEffort: 'low' },
+  });
+  const result = await tool.execute({ action: 'get' }, exec);
+  assert.deepEqual(result.selected, { provider: 'codex', model: 'gpt', reasoningEffort: 'low' });
+  assert.equal(result.defaultEffort, 'high');
+  assert.equal(result.choices.length, 2);
+});
+test('an unrelated provider catalog failure does not hide the selected model', async () => {
+  const { tool, exec } = setup({ brokenProviders: ['broken'] });
+  const result = await tool.execute({ action: 'get' }, exec);
+  assert.equal(result.selected.model, 'gpt');
+  assert.equal(result.choices.length, 2);
+});
+test('a failed catalog for the selected provider reports its reason', async () => {
+  const { tool, exec } = setup({
+    projectionSelection: null,
+    defaultSelection: { provider: 'broken', model: 'gpt' },
+    brokenProviders: ['broken'],
+  });
+  await assert.rejects(tool.execute({ action: 'get' }, exec), /could not be listed: catalog unavailable for broken/);
 });

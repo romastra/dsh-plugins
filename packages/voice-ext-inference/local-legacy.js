@@ -28,7 +28,7 @@ export function resolveSettings(raw = {}, runtime = {}) {
   if (raw.threads !== undefined && raw.threads !== 6) throw new Error('The shared worker is fixed to six CPU threads');
   if (raw.maxRecordingSeconds !== undefined && raw.maxRecordingSeconds !== 120) throw new Error('This dictation UI is capped at 120 seconds');
   const base = env.LOCALAPPDATA || win32.join(runtime.home ?? homedir(), 'AppData', 'Local');
-  const candidate = raw.workerRoot ?? win32.join(base, 'OpenClawASR');
+  const candidate = raw.workerRoot ?? win32.join(base, 'ParakeetWorker');
   if (typeof candidate !== 'string' || !win32.isAbsolute(candidate) || candidate.startsWith('\\\\') || candidate.includes('\0')) throw new Error('workerRoot must be an absolute local Windows directory');
   const root = win32.resolve(candidate);
   const maxAudioBytes = raw.maxAudioBytes ?? MAX_AUDIO;
