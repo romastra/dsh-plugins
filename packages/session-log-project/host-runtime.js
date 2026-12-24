@@ -3,10 +3,47 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createExportService, EXPORT_PATH, TOOL_PARAMETERS } from './service.js';
 
-// engines.dsh is an explicit union of tested releases; reject all other anchors.
+// engines.dsh is the compatibility range declared to the loader; the running
+// DSH anchor must satisfy the same range. Exact versions and `||` unions work too.
 const dshEngine = createRequire(import.meta.url)('./package.json').engines.dsh;
-const supportedDshVersions = new Set(dshEngine.split('||').map(version => version.trim()));
-
+function parseDshVersion(value) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(value ?? '').trim());
+  if (!match) return null;
+  return { numbers: [Number(match[1]), Number(match[2]), Number(match[3])], prerelease: match[4] ? match[4].split('.') : [] };
+}
+function compareDshVersions(left, right) {
+  const a = parseDshVersion(left), b = parseDshVersion(right);
+  if (!a || !b) return null;
+  for (let i = 0; i < 3; i += 1) if (a.numbers[i] !== b.numbers[i]) return a.numbers[i] < b.numbers[i] ? -1 : 1;
+  if (!a.prerelease.length || !b.prerelease.length) return a.prerelease.length === b.prerelease.length ? 0 : (a.prerelease.length ? -1 : 1);
+  for (let i = 0; i < Math.max(a.prerelease.length, b.prerelease.length); i += 1) {
+    const x = a.prerelease[i], y = b.prerelease[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const xn = /^\d+$/.test(x), yn = /^\d+$/.test(y);
+    if (xn && yn) return Number(x) < Number(y) ? -1 : 1;
+    if (xn !== yn) return xn ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+export function supportsDshVersion(version, range = dshEngine) {
+  if (typeof range !== 'string' || typeof version !== 'string') return false;
+  return range.split('||').map(part => part.trim()).filter(Boolean).some(set => set.split(/\s+/).every(token => {
+    const match = /^(>=|<=|>|<|=)?(.+)$/.exec(token);
+    if (!match) return false;
+    const cmp = compareDshVersions(version, match[2]);
+    if (cmp === null) return false;
+    switch (match[1]) {
+      case '>=': return cmp >= 0;
+      case '<=': return cmp <= 0;
+      case '>': return cmp > 0;
+      case '<': return cmp < 0;
+      default: return cmp === 0;
+    }
+  }));
+}
 
 // Linked workspace bundles do not resolve the Desktop app's shipped peers via
 // ordinary node_modules ancestry. Anchor these public APIs to the running DSH,
@@ -18,7 +55,7 @@ function installedRequire() {
     try {
       const require = createRequire(join(directory, 'package.json'));
       const manifest = require('./package.json');
-      if (manifest.name === '@deepseek-ai/dsh' && supportedDshVersions.has(manifest.version)) return require;
+      if (manifest.name === '@deepseek-ai/dsh' && supportsDshVersion(manifest.version, dshEngine)) return require;
     } catch { /* Try the next verified runtime anchor. */ }
   }
   throw new Error(`Session log with project could not locate the running DSH installation (${dshEngine}).`);

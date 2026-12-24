@@ -1,6 +1,65 @@
-# No servers are granted access by installation. Supply an explicit per-server tool allowlist locally.
+# Пути — плейсхолдеры шаблона: замените <ssh-mcp-dir> на каталог интеграции
+# ssh-mcp-pageant, <python> на каталог Python 3.11 x64, <ssh-user> на
+# пользователя по умолчанию из hosts.toml.
 - insert:
     - id: local-mcp-task-bridge
       name: '@local/mcp-task-bridge'
       config:
-        servers: []
+        maxDurationMs: 86400000
+        minPollMs: 1000
+        maxPollMs: 30000
+        resultMaxBytes: 65536
+        servers:
+          - name: ssh
+            transport: stdio
+            allowedTools: [ssh_exec_run_streaming]
+            command: '<python>\python.exe'
+            args:
+              - '-I'
+              - '-S'
+              - '-X'
+              - utf8
+              - '-u'
+              - '<ssh-mcp-dir>\launch.py'
+            cwd: '<ssh-mcp-dir>\config'
+            requestTimeoutMs: 30000
+            startupTimeoutMs: 45000
+            env:
+              SSH_MCP_DISABLE_DOTENV: '1'
+              FASTMCP_ENV_FILE: ''
+              MCP_TRANSPORT: stdio
+              SSH_AUTH_SOCK: ''
+              SSH_HOSTS_FILE: '<ssh-mcp-dir>\config\hosts.toml'
+              SSH_KNOWN_HOSTS: '<ssh-mcp-dir>\config\known_hosts'
+              SSH_CONFIG_FILE: '<ssh-mcp-dir>\config\ssh_config'
+              SSH_DEFAULT_USER: '<ssh-user>'
+              SSH_ENABLE_BM25: 'true'
+              SSH_BM25_MAX_RESULTS: '3'
+              # FastMCP must see task functions in its startup Docket registry.
+              SSH_BM25_ALWAYS_VISIBLE: 'ssh_host_list,ssh_host_ping,ssh_exec_run_streaming'
+              SSH_ENABLED_GROUPS: 'host,session,sftp-read,file-ops,exec,shell,systemctl'
+              ALLOW_LOW_ACCESS_TOOLS: 'true'
+              ALLOW_DANGEROUS_TOOLS: 'true'
+              ALLOW_SUDO: 'false'
+              ALLOW_PASSWORD_AUTH: 'false'
+              ALLOW_ANY_COMMAND: 'false'
+              ALLOW_PERSISTENT_SESSIONS: 'true'
+              SSH_CONNECT_TIMEOUT: '15'
+              SSH_COMMAND_TIMEOUT: '60'
+              SSH_IDLE_TIMEOUT: '600'
+              SSH_KEEPALIVE_INTERVAL: '30'
+              SSH_MAX_CONNECTIONS_PER_HOST: '2'
+              SSH_STDOUT_CAP_BYTES: '8192'
+              SSH_STDERR_CAP_BYTES: '2048'
+              SSH_UPLOAD_MAX_FILE_BYTES: '16384'
+              SSH_EDIT_MAX_FILE_BYTES: '10485760'
+              SSH_FIND_MAX_RESULTS: '200'
+              SSH_LOCAL_TRANSFER_ROOTS: '<ssh-mcp-dir>\transfers'
+              SSH_LOCAL_TRANSFER_MAX_BYTES: '268435456'
+              SSH_HOST_NOTES_DIR: '<ssh-mcp-dir>\state\notes'
+              SSH_HOST_NOTES_MAX_BYTES: '8192'
+              SSH_PING_INCLUDES_AGENT_NOTES: 'false'
+              SSH_ENABLE_RUNBOOKS: 'false'
+              SSH_SKILLS_DIR: '<ssh-mcp-dir>\server\skills'
+              LOG_LEVEL: WARNING
+              OTEL_ENABLED: 'false'

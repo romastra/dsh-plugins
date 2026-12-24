@@ -1,5 +1,4 @@
 """Explicit one-time setup. Runtime worker never downloads assets or sends content."""
-import argparse
 import concurrent.futures
 import datetime
 import hashlib
@@ -19,11 +18,9 @@ def fetch(url, maximum=64 * 1024 * 1024):
 
 
 def install_model(item):
-    key, model, data_dir = item
+    key, model = item
     for name, expected in model["files"].items():
-        target = data_dir / "models" / key / name
-        if not expected:
-            raise ValueError(f"Missing pinned SHA256 for {key}/{name}")
+        target = ROOT / "models" / key / name
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists() and expected and hashlib.sha256(target.read_bytes()).hexdigest() == expected:
             data = target.read_bytes()
@@ -40,16 +37,11 @@ def install_model(item):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--data-dir', type=Path, required=True)
-    data_dir = parser.parse_args().data_dir
-    if not data_dir.is_absolute():
-        parser.error('--data-dir must be an absolute local path')
-    data_dir.mkdir(parents=True, exist_ok=True)
     lock = json.loads((ROOT / "models.lock.json").read_text(encoding="utf-8"))
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        list(pool.map(install_model, [(key, model, data_dir) for key, model in lock.items()]))
-    trust_dir = data_dir / "trust"
+        verified = dict(pool.map(install_model, lock.items()))
+    (ROOT / "models.lock.json").write_text(json.dumps(verified, indent=2) + "\n", encoding="utf-8")
+    trust_dir = ROOT / "trust"
     trust_dir.mkdir(exist_ok=True)
     groups = [
         ("c2pa-org/conformance-public", "main", [

@@ -16,9 +16,6 @@ import sys
 import warnings
 
 ROOT = Path(__file__).resolve().parent
-DATA = Path(sys.argv[1]) if len(sys.argv) == 2 else ROOT
-if not DATA.is_absolute():
-    raise ValueError('Expected absolute content-origin data directory')
 MAX_BYTES = 32 * 1024 * 1024
 SYNTHID = {
     "status": "not_checked",
@@ -34,7 +31,7 @@ def sha(data):
 
 def verified_model(key):
     lock = json.loads((ROOT / "models.lock.json").read_text(encoding="utf-8"))[key]
-    directory = DATA / "models" / key
+    directory = ROOT / "models" / key
     for name, expected in lock["files"].items():
         if not expected or sha((directory / name).read_bytes()) != expected:
             raise ValueError(f"Local model integrity check failed: {key}/{name}")
@@ -42,7 +39,7 @@ def verified_model(key):
 
 
 def trust_settings():
-    directory = DATA / "trust"
+    directory = ROOT / "trust"
     try:
         snapshot = json.loads((directory / "snapshot.json").read_text(encoding="utf-8"))
         for entry in snapshot["inputs"]:

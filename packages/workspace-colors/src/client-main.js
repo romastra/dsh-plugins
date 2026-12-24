@@ -58,7 +58,7 @@ export function createPlugin(React) {
         const css = React.useMemo(() => workspaceColorRules(snapshot.colors) + '\n' + SESSION_HIERARCHY_CSS + '\n' + sessionColorRules(snapshot.colors, workspaces), [snapshot, workspaces]);
         React.useEffect(() => { stylesMounted++; return () => { stylesMounted--; }; }, []);
         React.useEffect(() => { rowWorkspaces = workspaces; return () => { rowWorkspaces = []; }; }, [workspaces]);
-        return h('style', { 'data-workspace-colors': '1.1.0' }, css);
+        return h('style', { 'data-workspace-colors': '1.2.1' }, css);
       }
       // Component-owned stylesheet only; no observers, DOM mutation or replacement of the browser.
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'local.workspace-colors', order: 15 }, RowStyles));
@@ -99,7 +99,7 @@ export function createPlugin(React) {
           const sessions = [...document.querySelectorAll('[data-sidebar-list-area] [data-row-key^="session:"]')];
           const coloredSessions = sessions.filter(row => Object.hasOwn(state.colors, membership.get(row.getAttribute('data-row-key').slice(8))));
           const groupedSessions = sessions.filter(row => row.closest('[style*="--dsh-workspace-indent"]'));
-          return { version: '1.1.0', persistence: 'profile-domain', ...store.status(), menuRegistered, paletteSize: PALETTE.length, stylesMounted, resolvedMenus,
+          return { version: '1.2.1', persistence: 'profile-domain', ...store.status(), menuRegistered, paletteSize: PALETTE.length, stylesMounted, resolvedMenus,
             sharedColorSource: ctx.get('workspaceColorSource') === sharedColors.source,
             visibleWorkspaceRows: rows.length, matchingColoredRows: colored.length,
             paintedRows: colored.filter(row => window.getComputedStyle(row).backgroundImage.includes('linear-gradient')).length,

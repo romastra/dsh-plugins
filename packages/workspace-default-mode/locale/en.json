@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace defaults",
+    "description": "Right-click a Workspace (or open its … menu) to set two defaults for its conversations. Default mode picks the permission mode (Read Only, Workspace Write, Full access, and Auto review while its plugin is loaded); Session mode picks the agent preset, using the same names the composer and the session header show, for example Standard mode, PTC mode and Creator mode. Each item shows the saved value, and Follow DSH default resets it. The choice applies when a conversation is created or reopened, and immediately to the blank conversation open in that Workspace; a conversation that has started keeps its own modes, and a blank one follows the Workspace default again when reopened, so a one-off pick there is replaced. Auto review is experimental and is never a DSH-wide default. Values are saved in this DSH profile; folders, titles and started conversations are not changed."
+  }
+}

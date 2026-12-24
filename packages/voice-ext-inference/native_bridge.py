@@ -21,7 +21,8 @@ import tempfile
 import time
 import uuid
 
-DEFAULT_ROOT = str(Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "OpenClawASR")
+_LOCAL_APPDATA = os.environ.get('LOCALAPPDATA') or str(Path.home() / 'AppData' / 'Local')
+DEFAULT_ROOT = str(Path(_LOCAL_APPDATA) / 'ParakeetWorker')
 EXPECTED_ENGINE = 'af6f146881cbb3877b515a5b50680ac5fe28d6ec22620ff66cc54108286016e2'
 DSH_NONCE = 'dsh-local-parakeet-v1'
 MAX_BYTES = 20 * 1024 * 1024

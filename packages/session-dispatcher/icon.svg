@@ -1,0 +1,8 @@
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="New chat settings">
+  <rect x="5.5" y="6.5" width="25" height="23" rx="5.5" fill="#4f7cff"/>
+  <rect x="9" y="11" width="12" height="2" rx="1" fill="#ffffff" opacity="0.92"/>
+  <circle cx="23.5" cy="12" r="1.8" fill="#ffffff"/>
+  <rect x="9" y="17" width="9" height="2" rx="1" fill="#ffffff" opacity="0.75"/>
+  <circle cx="20.5" cy="18" r="1.8" fill="#ffffff"/>
+  <path d="M9 23.2l2.1 2.1 4.2-4.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

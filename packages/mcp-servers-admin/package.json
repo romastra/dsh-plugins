@@ -1,0 +1,14 @@
+{
+  "name": "@local/mcp-servers-admin",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Host tools for adding, changing, removing, restarting and probing MCP servers in the live DSH profile.",
+  "license": "MIT",
+  "engines": { "dsh": ">=0.3.0-rc.1 <0.4.0" },
+  "exports": { ".": "./index.js" },
+  "files": ["index.js", "lib", "cordis.patch.yml", "README.md", "VERIFICATION.md", "test"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "dependencies": { "@deepseek-ai/schemastery": "~3.19.0" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}

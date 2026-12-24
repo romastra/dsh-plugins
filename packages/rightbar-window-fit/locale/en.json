@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Right panel window fit",
+    "description": "Grows a window no wider than 65% of the screen by the width of the right sidebar when the panel opens, and shrinks it back when the panel closes, so the conversation keeps its width; wider windows are left alone. Dragging the window's right edge while the panel is open resizes the panel and keeps the conversation width; the panel never goes below its minimum. The panel opens without its native animation and the conversation does not repaint at the old window size. Triple-press the panel shortcut within one second to open the panel once without resizing the window; the next opening fits normally again."
+  }
+}

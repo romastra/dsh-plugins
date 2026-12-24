@@ -1,10 +1,80 @@
-# Windows-only integration. It cannot contact any host until explicitly configured and enabled.
+# Собственная строка бандла. Host составляет клиентскую половину пакета
+# (client.js) только для Loader-записи, которая разрешается в этот пакет:
+# без строки редактор MCP-серверов не загружается и на странице плагина ничего
+# не появляется. У строки нет config — она ничего не настраивает, только
+# регистрирует пакет как активную запись; index.js содержит пустой apply().
 - insert:
     - id: ssh-pageant-mcp
-      name: '@deepseek-ai/dsh-mcp-client'
-      disabled: true
-      config:
-        serverName: ssh
+      name: '@local/ssh-pageant-mcp'
+# SSH через Pageant: запись servers.ssh в штатном менеджере MCP.
+# Узел mcp-manager принадлежит бандлу dsh-web-app; патч по id заменяет его
+# config целиком (базовый config пуст, здесь только servers). Отдельный узел
+# '@deepseek-ai/dsh-mcp-client' НЕ вставляется: менеджер сам монтирует клиент
+# на каждую запись servers, поэтому namespace mcp__ssh__ существует ровно один.
+# Статус, reconnect и restart доступны через Settings -> MCP (Remote менеджера).
+# Пути ниже — плейсхолдеры рабочего шаблона: замените <plugin-dir> на
+# каталог интеграции ssh-mcp-pageant, <python> на каталог Python 3.11 x64,
+# <ssh-user> на пользователя по умолчанию из hosts.toml.
+- id: mcp-manager
+  config:
+    servers:
+      ssh:
         transport: stdio
-        command: python
-        args: []
+        command: '<python>\python.exe'
+        args:
+          - '-I'
+          - '-S'
+          - '-X'
+          - utf8
+          - '-u'
+          - '<plugin-dir>\launch.py'
+        cwd: '<plugin-dir>\config'
+        enabled: true
+        # ssh_task action=wait blocks server-side for up to 300 s plus a 25 s
+        # exec grace; the client budget must stay above that (see the
+        # _WAIT_MAX / _EXEC_GRACE invariant in tools/task_tools.py).
+        toolCallTimeoutMs: 330000
+        startupTimeoutMs: 45000
+        closeTimeoutMs: 10000
+        env:
+          SSH_DSH_NO_EFFECT_RECEIPTS: '1'
+          SSH_MCP_DISABLE_DOTENV: '1'
+          FASTMCP_ENV_FILE: ''
+          MCP_TRANSPORT: stdio
+          SSH_AUTH_SOCK: ''
+          SSH_HOSTS_FILE: '<plugin-dir>\config\hosts.toml'
+          SSH_KNOWN_HOSTS: '<plugin-dir>\config\known_hosts'
+          SSH_CONFIG_FILE: '<plugin-dir>\config\ssh_config'
+          SSH_DEFAULT_USER: '<ssh-user>'
+          SSH_ENABLE_BM25: 'true'
+          SSH_BM25_MAX_RESULTS: '3'
+          # Deployment's explicit visible set. The package default (config.py)
+          # carries the same four names, so an unconfigured entry point behaves
+          # identically; this env still overrides it wholesale.
+          SSH_BM25_ALWAYS_VISIBLE: 'ssh_host_list,ssh_host_ping,ssh_task,ssh_exec_run'
+          SSH_ENABLED_GROUPS: 'host,session,sftp-read,file-ops,exec,shell,systemctl'
+          ALLOW_LOW_ACCESS_TOOLS: 'true'
+          ALLOW_DANGEROUS_TOOLS: 'true'
+          ALLOW_SUDO: 'false'
+          ALLOW_PASSWORD_AUTH: 'false'
+          ALLOW_ANY_COMMAND: 'false'
+          ALLOW_PERSISTENT_SESSIONS: 'true'
+          SSH_CONNECT_TIMEOUT: '15'
+          SSH_COMMAND_TIMEOUT: '60'
+          SSH_IDLE_TIMEOUT: '600'
+          SSH_KEEPALIVE_INTERVAL: '30'
+          SSH_MAX_CONNECTIONS_PER_HOST: '2'
+          SSH_STDOUT_CAP_BYTES: '8192'
+          SSH_STDERR_CAP_BYTES: '2048'
+          SSH_UPLOAD_MAX_FILE_BYTES: '16384'
+          SSH_EDIT_MAX_FILE_BYTES: '10485760'
+          SSH_FIND_MAX_RESULTS: '200'
+          SSH_LOCAL_TRANSFER_ROOTS: '<plugin-dir>\transfers'
+          SSH_LOCAL_TRANSFER_MAX_BYTES: '268435456'
+          SSH_HOST_NOTES_DIR: '<plugin-dir>\state\notes'
+          SSH_HOST_NOTES_MAX_BYTES: '8192'
+          SSH_PING_INCLUDES_AGENT_NOTES: 'false'
+          SSH_ENABLE_RUNBOOKS: 'false'
+          SSH_SKILLS_DIR: '<plugin-dir>\server\skills'
+          LOG_LEVEL: WARNING
+          OTEL_ENABLED: 'false'

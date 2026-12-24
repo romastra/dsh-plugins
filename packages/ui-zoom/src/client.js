@@ -5,6 +5,7 @@ import { zoomAction, zoomStyle } from './core.js';
 import { createZoomController } from './controller.js';
 import { createZoomPopup } from './popup.js';
 import { createCoordinateCompatibility } from './coordinates.js';
+import { detectPresentationMode, zoomStorageKey, migrateLegacyZoom } from './presentation.js';
 
 const PANEL_ID = 'dsh-ui-zoom-panel-v6';
 const COPY = {
@@ -89,7 +90,11 @@ export function createPlugin(React) {
     apply(ctx) {
       for (const [locale, dict] of Object.entries(COPY)) ctx.effect(() => ctx.locale.register('local.ui-zoom', locale, dict));
       const t = ctx.locale.bind('local.ui-zoom');
+      const presentation = detectPresentationMode(window.navigator);
+      const storageKey = zoomStorageKey(presentation);
+      const migration = migrateLegacyZoom({ getStorage: () => window.localStorage, key: storageKey });
       const preference = createLocalZoomPreference({
+        key: storageKey,
         getStorage: () => window.localStorage,
         subscribeStorage(listener) {
           window.addEventListener('storage', listener);
@@ -100,27 +105,32 @@ export function createPlugin(React) {
       const popup = createZoomPopup();
       ctx.effect(() => () => { popup.dispose(); controller.dispose(); preference.dispose(); });
       let coordinates;
-      ctx.effect(() => {
-        coordinates = createCoordinateCompatibility({ document, view: window });
-        return () => { coordinates.dispose(); coordinates = undefined; };
-      }, 'ui-zoom: viewport-coordinate compatibility');
+      let coordinateFailure = null;
       // Read-only diagnostics identify the answering page; no Host operation can set its zoom.
+      // Registered before optional adapters so a page-specific failure cannot hide this probe.
       ctx.inject(['cordisInspect'], scope => {
         scope.effect(() => scope.get('cordisInspect').register({
           manifest: {
             id: 'UiZoom', description: 'Read-only browser-local zoom and storage health; no global zoom operation.',
             methods: [{
               name: 'status', description: 'Read the answering page’s local zoom, storage status and loaded version.',
-              inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+              inputSchema: { type: 'object', properties: {
+                touchOnly: { type: 'boolean', description: 'Only a touch-capable page may answer; ordinary Desktop pages decline.' },
+              }, additionalProperties: false },
               outputSchema: { type: 'object', description: 'Local percentage, browser-origin scope, storage health and version.' },
             }],
           },
-          async query(method) {
+          async query(method, input) {
             if (method !== 'status') throw new Error('Unknown method.');
+            if (input?.touchOnly && !(window.navigator?.maxTouchPoints > 0)) throw new Error('not-touch-page');
             const local = preference.getSnapshot();
             const documentStyle = window.getComputedStyle(document.documentElement);
             const documentZoom = Number.parseFloat(documentStyle.zoom);
-            return { version: '1.5.0', scope: 'browser-origin', storage: 'localStorage', origin: window.location.origin,
+            const toolbar = document.querySelector('.dsh-ui-zoom-tool');
+            const utilities = document.querySelector('[class*="headerUtilities"]');
+            const rect = toolbar?.getBoundingClientRect();
+            const toolbarStyle = toolbar === null || toolbar === undefined ? null : window.getComputedStyle(toolbar);
+            return { version: '1.7.1', scope: 'browser-origin', storage: 'localStorage', origin: window.location.origin,
               runtime: ctx.shortcuts.runtime, platform: ctx.shortcuts.platform,
               percent: controller.getSnapshot().percent, localPercent: local.value.percent,
               persistent: local.persistent, problem: local.problem, stepLog: LOG_STEP,
@@ -128,12 +138,43 @@ export function createPlugin(React) {
               geometryFactor: Number.parseFloat(documentStyle.getPropertyValue('--dsh-ui-zoom-factor')) || 1,
               geometryInverse: Number.parseFloat(documentStyle.getPropertyValue('--dsh-ui-zoom-inverse')) || 1,
               coordinates: coordinates?.status() ?? { installed: false },
+              coordinateFailure,
+              presentation, storageKey, migration,
               cssSupport: { zoom: window.CSS.supports('zoom', '1'), anchor: window.CSS.supports('position-anchor', '--probe'),
                 lineHeightUnit: window.CSS.supports('line-height', '1lh') },
+              // Read-only facts for a narrow/touch page where a header control may be absent.
+              toolbar: {
+                present: toolbar !== undefined && toolbar !== null,
+                rect: rect === undefined ? null : { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+                display: toolbarStyle?.display ?? null, visibility: toolbarStyle?.visibility ?? null,
+                opacity: toolbarStyle?.opacity ?? null, disabled: toolbar?.disabled ?? null,
+                headerUtilitiesPresent: utilities !== null, hasSessionHeader: document.querySelector('[class*="titleRow"]') !== null,
+              },
+              page: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio,
+                coarsePointer: window.matchMedia?.('(pointer: coarse)')?.matches ?? null,
+                touchPoints: window.navigator?.maxTouchPoints ?? null },
             };
           },
         }), 'ui-zoom: browser-local status');
       });
+      // Coordinate compatibility is optional: a page-specific failure must never
+      // prevent the zoom controls themselves from being registered below.
+      ctx.effect(() => {
+        let disposed = false;
+        const start = () => {
+          if (disposed || coordinates !== undefined) return;
+          try { coordinates = createCoordinateCompatibility({ document, view: window }); }
+          catch (error) { coordinates = undefined; coordinateFailure = String(error?.message ?? error).slice(0, 160); }
+        };
+        if (document.body !== null && document.body !== undefined) start();
+        else document.addEventListener('DOMContentLoaded', start, { once: true });
+        return () => {
+          disposed = true;
+          document.removeEventListener('DOMContentLoaded', start);
+          coordinates?.dispose();
+          coordinates = undefined;
+        };
+      }, 'ui-zoom: viewport-coordinate compatibility');
       const useZoom = () => React.useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
       const usePopup = () => React.useSyncExternalStore(popup.subscribe, popup.getSnapshot, popup.getSnapshot);
       const useLocale = () => React.useSyncExternalStore(fn => ctx.locale.subscribe(fn), () => ctx.locale.getSnapshot(), () => ctx.locale.getSnapshot());
@@ -225,7 +266,7 @@ export function createPlugin(React) {
         return h('div', {
           id: PANEL_ID, ref: panelRef, className: 'dsh-ui-zoom-popup', role: 'dialog', 'aria-label': t('title'),
           style: { left: placement.left, top: placement.top, width: geometry.panelWidth, height: geometry.panelHeight, maxHeight: visibleHeight, zoom: inverseZoom(state.percent) },
-          'data-ui-zoom-panel': '1.5.0',
+          'data-ui-zoom-panel': '1.7.1',
         },
           h('div', { className: 'dsh-ui-zoom-popup-head' },
             h('div', { className: 'dsh-ui-zoom-popup-value', 'aria-hidden': true }, `${formatZoom(state.percent)}%`),
@@ -284,7 +325,7 @@ export function createPlugin(React) {
         React.useLayoutEffect(() => { window.dispatchEvent(new Event('resize')); }, [state.percent]);
         const message = state.error ? t(state.ready ? 'error' : 'loading') : text(state);
         return h(React.Fragment, null,
-          h('style', { 'data-ui-zoom': 'style-v6' }, STYLE + '\n' + zoomStyle(state.percent)),
+          h('style', { 'data-ui-zoom': 'style-v8' }, STYLE + '\n' + zoomStyle(state.percent)),
           view.open && h(ZoomPanel, { key: view.serial, anchor: view.anchor }),
           visible && (!view.open || state.error) && h('div', { className: 'dsh-ui-zoom-notice', role: 'status', 'aria-live': 'polite', 'aria-atomic': true }, message),
         );
@@ -348,10 +389,10 @@ export function createPlugin(React) {
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
       }, 'ui-zoom: shifted zoom shortcuts');
-      ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'local.ui-zoom:1.5.0', order: 20 }, Overlay));
-      ctx.slots.inject('settings.general.item', () => ctx.slots.register({ name: 'settings.general.item', id: 'local.ui-zoom:1.5.0', order: 10.5 }, SettingsRow));
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'local.ui-zoom:1.7.1', order: 20 }, Overlay));
+      ctx.slots.inject('settings.general.item', () => ctx.slots.register({ name: 'settings.general.item', id: 'local.ui-zoom:1.7.1', order: 10.5 }, SettingsRow));
       ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
-        name: 'conversation.session.header.utilities', id: 'local.ui-zoom.toolbar:1.5.0', order: -10,
+        name: 'conversation.session.header.utilities', id: 'local.ui-zoom.toolbar:1.7.1', order: -10,
       }, Toolbar));
     },
   };

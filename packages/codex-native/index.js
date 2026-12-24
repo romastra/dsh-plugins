@@ -17,9 +17,10 @@ import { createModelCatalog, startCatalogAutoRefresh, readMetadataBody } from '.
 import { createQuotaRuntime, QUOTA_ACTIONS } from './src/quota/runtime.js';
 import { CLOUD_ACTIONS, installCloud } from './src/compaction/policy.js';
 import { beginCloud } from './src/compaction/bridge.js';
+import { classifyObservedFailure, createCloudRetryGate } from './src/compaction/retry.js';
 import { createLastResponseProjection } from './src/last-response.js';
 import { SPEED_TIERS, defaultPolicy, reducePolicy, policyForSession, speedForPolicy, assertSpeedSelection, encodePolicyRecord, requireSpeed, assertAdvertisedSpeed, ultrafastAvailability, POLICY_RECORD } from './src/policy.js';
-import { nativeRetryPolicy, installRuntimeStatus } from './src/retry-policy.js';
+import { CLOUD_TRANSPORT_RETRY_REVISION, nativeRetryPolicy, installRuntimeStatus } from './src/retry-policy.js';
 
 export const name = 'codex-native';
 export const inject = ['llm','credentials','authorization','connection','sessions','sessionProjections'];
@@ -28,8 +29,24 @@ const API = 'openai-codex-responses';
 const ENDPOINTS = ['status','speed','setSpeed','usage','authStart','authPoll','authAnswer','authCancel','capabilitiesRefresh','evidence',...CLOUD_ACTIONS,...QUOTA_ACTIONS];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const safeCode = error => /^[A-Z][A-Z0-9_]{2,70}$/.test(error?.code ?? '') ? error.code : 'CODEX_NATIVE_FAILED';
-const FAIL_MESSAGES={CODEX_HOST_VERSION_MISMATCH:'This Codex Native build supports DSH 0.2.2-rc.5 with pi-ai 1.3.0 only; the running Harness host differs. Install the matching Codex Native release or return the desktop to the supported version.',CODEX_FAST_UNSUPPORTED:'Fast is not available for this model on the connected account. Your choice was not changed.',CODEX_FAST_CHECK_UNAVAILABLE:'Fast availability could not be checked automatically. The connection will retry; your Speed choice was not changed.',CODEX_AUTH_REQUIRED:'Sign in to Codex OAuth to continue.',CODEX_ROUTE_NOT_READY:'The Codex connection is updating. Retry after the current sign-in operation finishes.'};
+const FAIL_MESSAGES={CODEX_HOST_VERSION_MISMATCH:'This Codex Native build supports DSH 0.3.x with pi-ai 1.9 or newer (0.3.x ships pi-ai 1.10.x); the running Harness host differs. Install the matching Codex Native release or return the desktop to the supported version.',CODEX_FAST_UNSUPPORTED:'Fast is not available for this model on the connected account. Your choice was not changed.',CODEX_FAST_CHECK_UNAVAILABLE:'Fast availability could not be checked automatically. The connection will retry; your Speed choice was not changed.',CODEX_AUTH_REQUIRED:'Sign in to Codex OAuth to continue.',CODEX_ROUTE_NOT_READY:'The Codex connection is updating. Retry after the current sign-in operation finishes.'};
 const fail = code => { const error = new Error(FAIL_MESSAGES[code]??code); error.code = code; throw error; };
+// The host module layout this build imports: DSH 0.3.x moved plugin records to
+// @deepseek-ai/dsh-session-store and ships pi-ai 1.9+ (0.3.x: 1.10.x).
+// hostVersion reads the real manifests of the running Harness.
+const numericVersion = value => {
+  const match = /^(\d+)\.(\d+)\.(\d+)/u.exec(typeof value === 'string' ? value : '');
+  return match ? { major: Number(match[1]), minor: Number(match[2]) } : null;
+};
+function assertSupportedHost() {
+  let bridge, native;
+  try {
+    bridge = hostVersion('@deepseek-ai/dsh-llm-pi-ai');
+    native = hostVersion('@earendil-works/pi-ai');
+  } catch { fail('CODEX_HOST_VERSION_MISMATCH'); }
+  const host = numericVersion(bridge), pi = numericVersion(native);
+  if (!host || host.major !== 0 || host.minor < 3 || !pi || pi.major !== 1 || pi.minor < 9) fail('CODEX_HOST_VERSION_MISMATCH');
+}
 function accountOf(grant) {
   try {
     const parsed = JSON.parse(Buffer.from(grant.access.split('.')[1], 'base64url').toString('utf8'));
@@ -65,15 +82,20 @@ async function saveGeneration(state) {
 }
 
 export async function apply(ctx,config={}) {
-  if (hostVersion('@deepseek-ai/dsh-llm-pi-ai') !== '0.2.2-rc.5' || hostVersion('@earendil-works/pi-ai') !== '1.3.0') fail('CODEX_HOST_VERSION_MISMATCH');
-  const [{PiAiAdapter,recordKeyFor},{openaiCodexProvider},{LlmAdapter,LlmError,resolveRetryPolicy,resolveImageAttachmentAccess,assistantStreamFirstTokenTime,lastAssistantStreamChunk,BlockAssembler,isAgentLoopRequest},{appendPluginRecord},{z}] = await Promise.all([
-    hostModule('@deepseek-ai/dsh-llm-pi-ai'),hostModule('@earendil-works/pi-ai/providers/openai-codex'),hostModule('@deepseek-ai/dsh-llm'),hostModule('@deepseek-ai/dsh-session'),hostModule('zod')
+  assertSupportedHost();
+  const [{PiAiAdapter,recordKeyFor:bridgeRecordKeyFor},{openaiCodexProvider},{LlmAdapter,LlmError,resolveRetryPolicy,resolveImageAttachmentAccess,assistantStreamFirstTokenTime,lastAssistantStreamChunk,BlockAssembler,isAgentLoopRequest},{appendPluginRecord},{z},{credentialKey}] = await Promise.all([
+    hostModule('@deepseek-ai/dsh-llm-pi-ai'),hostModule('@earendil-works/pi-ai/providers/openai-codex'),hostModule('@deepseek-ai/dsh-llm'),hostModule('@deepseek-ai/dsh-session-store'),hostModule('zod'),hostModule('@deepseek-ai/dsh-credentials')
   ]);
+  // 0.3.0 keeps the pi-ai credential key helper internal; reproduce its one
+  // dependency (the `llm-pi-ai/<provider>` credential address) from the public seam.
+  const recordKeyFor = typeof bridgeRecordKeyFor === 'function'
+    ? bridgeRecordKeyFor
+    : provider => credentialKey('llm-pi-ai', provider);
   const retryPolicy = nativeRetryPolicy(config, resolveRetryPolicy);
   const generation = await loadGeneration(config.stateDirectory);
   ctx.effect(()=>()=>generation.release());
   const requestContext = new AsyncLocalStorage(), loopContext = new AsyncLocalStorage();
-  const retryVeto = new WeakSet();
+  const cloudRetry = createCloudRetryGate();
   ctx.on('llm/stream',(options,next)=>{
     if(options.provider!==PROVIDER)return next();
     const stamp=isAgentLoopRequest(options)&&options.purpose===undefined?{sessionId:options.sessionId,model:options.model,signal:options.signal}:null;
@@ -158,6 +180,7 @@ export async function apply(ctx,config={}) {
     const grant=await credentials.read(PROVIDER);
     if(!grant)fail('CODEX_AUTH_REQUIRED');
     const scope=hash(generation.generation+'\0'+accountOf(grant));
+    if(retrySignal&&!cloudRetry.admitScope(retrySignal,scope))throw new LlmError('The Codex account or sign-in changed while waiting. The request was not retried.', 'CODEX_ACCOUNT_CHANGED_START_NEW_SESSION');
     const veto=retrySignal&&quota.admitRetry(retrySignal,scope);
     if(veto)throw LlmError.fromFailure(veto);
     const messages=unwrapMessages(options.messages,scope,{provider:options.provider,model:options.model,api:API,allowPortablePiAiHistory:config.allowPortablePiAiHistory!==false});
@@ -182,7 +205,7 @@ export async function apply(ctx,config={}) {
       let request,iterator;
       const loop=loopContext.getStore();
       const main=options.purpose===undefined&&(isAgentLoopRequest(options)||(loop!=null&&loop.sessionId===options.sessionId&&loop.model===options.model&&loop.signal===options.signal));
-      let emitted=false, completed=false;
+      let emitted=false, completed=false, readingDelegate=false;
       const controller=new AbortController();requestControllers.add(controller);
       const signal=options.signal?AbortSignal.any([options.signal,controller.signal]):controller.signal;
       try{
@@ -193,14 +216,21 @@ export async function apply(ctx,config={}) {
         const state=request.context, assembly=state.cloud?new BlockAssembler():null;
         iterator=requestContext.run(state,()=>invoke(request.options)[Symbol.asyncIterator]());
         while(true){
-          const next=await requestContext.run(state,()=>iterator.next());if(next.done)return;
+          readingDelegate=true;
+          const next=await requestContext.run(state,()=>iterator.next());
+          readingDelegate=false;
+          if(next.done)return;
           let chunk=next.value;
           if(chunk.type==='text-delta'||chunk.type==='reasoning-delta'||chunk.type==='tool-call-delta'||chunk.type==='block-end')emitted=true;
           if(chunk.type==='finish'&&state.cloud?.lateFailure){chunk={type:'finish',reason:{kind:'error',failure:state.cloud.lateFailure}};}
           if(chunk.type==='finish'&&main){
             if(chunk.reason.kind==='error') {
-              if(options.signal&&state.cloud&&(emitted||state.cloud.lateFailure))retryVeto.add(options.signal);
-              else if(!emitted)quota.rememberFailure(options.signal,state.scope,chunk.reason.failure,state.httpStatus);
+              const original=chunk.reason.failure, failure=classifyObservedFailure(original,state);
+              if(failure!==original)chunk={...chunk,reason:{kind:'error',failure}};
+              const handled=cloudRetry.observeFailure(options.signal,signal,state,emitted,'finish',original.code);
+              if(!handled&&!emitted)quota.rememberFailure(options.signal,state.scope,failure,state.httpStatus);
+            } else if(chunk.reason.kind==='aborted') {
+              cloudRetry.observeFailure(options.signal,signal,state,emitted,'local');
             }
             completed=['stop','tool-calls'].includes(chunk.reason.kind);
           }
@@ -217,9 +247,11 @@ export async function apply(ctx,config={}) {
           yield chunk;
         }
       }catch(error){
-        if(options.signal&&request?.context.cloud&&emitted)retryVeto.add(options.signal);
+        if(main&&request)cloudRetry.observeFailure(options.signal,signal,request.context,emitted,readingDelegate&&error instanceof LlmError?'delegate':'local');
         throw error;
-      }finally{try{if(iterator)await requestContext.run(request.context,()=>iterator.return?.());}finally{
+      }finally{try{if(iterator)await requestContext.run(request.context,()=>iterator.return?.());}
+      catch(error){if(main&&request)cloudRetry.observeFailure(options.signal,signal,request.context,emitted,'local');throw error;}
+      finally{
         requestControllers.delete(controller);active--;
         if(completed&&!signal.aborted)setImmediate(()=>quota.background(request.context.scope,options.signal));
       }}
@@ -245,7 +277,11 @@ export async function apply(ctx,config={}) {
     }});
   await quota.ready;
   const quotaListener=ctx.on('agent/request-error',(payload,next)=>{
-    if(retryVeto.delete(payload.signal))return Promise.resolve(undefined);
+    if(payload.provider===PROVIDER){
+      const decision=cloudRetry.decide(payload);
+      if(decision===false)return Promise.resolve(undefined);
+      if(decision===true)return next();
+    }
     return quota.handleError(payload,next);
   },true);
   ctx.effect(()=>()=>{if(typeof quotaListener==='function')quotaListener();quota.dispose();});
@@ -366,5 +402,5 @@ export async function apply(ctx,config={}) {
   installRuntimeStatus(ctx,{catalog,capabilities,retryPolicy,config,activeRequests:()=>active});
   const autoCatalog=startCatalogAutoRefresh({refresh:ensureCatalog});
   ctx.effect(()=>()=>{disposed=true;clearTimeout(authCatalogTimer);autoCatalog.dispose();catalogProtocol.dispose();broker.dispose();capabilities.dispose();evidence.length=0;});
-  await writeFile(new URL('pilot-runtime.json',generation.path),JSON.stringify({codeRevision:20,version:"0.2.2-rc.5-catalog.1.replay.1.retry.1.ultrafast.1.compaction.1.recovery.1.cloud-default.1",cloudPolicyRevision:2,quotaRecoveryRevision:2,modelCatalogRevision:3,catalogProtocolRevision:1,browserTransportRevision:1,staleLockRecovered:Boolean(generation.staleLock),staleLockEvidence:generation.staleLock?generation.staleLock.split(/[\\/]/).at(-1):null,payloadRevision:CODEX_PAYLOAD_REVISION,omitsUnsupportedTemperature:CODEX_PAYLOAD_REVISION>=4,automaticMetadata:true,serverTierRailMetadata:false,reportedServiceTierMetadata:true,lastResponseMetrics:true,quotaUiRevision:2,cloudCompactionRevision:1,speedUiRevision:4,ultrafast:true,pilotRevision:config.pilotRevision??null,pilotConfigured:typeof config.pilotSessionId==='string',readyAt:Date.now(),sseOnly:true})+'\n',{mode:0o600});
+  await writeFile(new URL('pilot-runtime.json',generation.path),JSON.stringify({codeRevision:23,version:"1.0.0-rc.2",cloudTransportRetryRevision:CLOUD_TRANSPORT_RETRY_REVISION,cloudPolicyRevision:2,quotaRecoveryRevision:2,modelCatalogRevision:3,catalogProtocolRevision:1,browserTransportRevision:1,staleLockRecovered:Boolean(generation.staleLock),staleLockEvidence:generation.staleLock?generation.staleLock.split(/[\\/]/).at(-1):null,payloadRevision:CODEX_PAYLOAD_REVISION,omitsUnsupportedTemperature:CODEX_PAYLOAD_REVISION>=4,automaticMetadata:true,serverTierRailMetadata:false,reportedServiceTierMetadata:true,lastResponseMetrics:true,quotaUiRevision:2,cloudCompactionRevision:1,speedUiRevision:4,ultrafast:true,pilotRevision:config.pilotRevision??null,pilotConfigured:typeof config.pilotSessionId==='string',readyAt:Date.now(),sseOnly:true})+'\n',{mode:0o600});
 }

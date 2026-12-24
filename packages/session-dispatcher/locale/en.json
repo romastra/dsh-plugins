@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session dispatcher",
+    "description": "Configures a new chat and per-chat dispatcher settings: tool mask and presets, subagent model route, orchestration instruction, and Agent Teamwork.",
+    "detail": "docs/DETAIL.md"
+  }
+}

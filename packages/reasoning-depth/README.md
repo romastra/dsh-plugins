@@ -12,9 +12,13 @@
 - До первого сообщения ползунок добавляется через отдельный элемент `conversation.input.dock` и располагается после карточки ввода в потоке Hero. Использует тот же сеанс и ModelDirectory, что штатный селектор, не создаёт фиктивный диалог. При появлении обычного нижнего dock стартовый экземпляр скрывается, после выхода из blank — размонтируется.
 - UI локализован на русском, английском и китайском; название и описание в каталоге снабжены оригинальной SVG-иконкой (MIT).
 
+## DSH 0.3.0
+
+Версия 1.1.0 исправляет работу на DSH 0.3.0-rc.1. Host-метод `ctx.sessionController.modelCatalog()` в 0.3.0 удалён (у контроллера остались `selectModel` и `projections`), поэтому инструмент `reasoning_depth` собирает каталог из `ctx.llm`: `listProviders()`, `listModels(provider.id)` и `resolveModelInfo(provider.id, model.id)`, а default берёт из `ctx.agentDefaultModel.currentSelection()` — по той же схеме, что `ModelController.catalog()` в `@deepseek-ai/dsh-api-settings-controller`. Ошибка каталога одного провайдера изолируется и не скрывает выбранную модель; если недоступен именно провайдер выбранной модели, инструмент сообщает причину. Форма результата (`selected`, `defaultEffort`, `choices`) и вызовы `sessionController.selectModel` не изменились; клиентская часть по-прежнему использует штатный `modelDirectories` / `sessionController.selectModel` и не менялась. Пакет объявляет `engines.dsh` `>=0.3.0-rc.1 <0.4.0`.
+
 ## Agent operation
 
-`reasoning_depth` с `action: get` возвращает выбранную модель и доступные effort id. `action: set` принимает такой id в `effort`; отсутствие effort включает default адаптера. Оба вызывающих используют существующий Host `sessionController.selectModel` и не меняют модель. Инструмент работает только со своим текущим сеансом.
+`reasoning_depth` с `action: get` возвращает выбранную модель и доступные effort id. `action: set` принимает такой id в `effort`; отсутствие effort включает default адаптера. Оба вызывающих используют существующий Host `sessionController.selectModel` и не меняют модель. Инструмент работает только со своим текущим сеансом. Источник каталога effort'ов в 0.3.0 описан в разделе «DSH 0.3.0».
 
 ## Скругление панели цели
 
@@ -33,3 +37,9 @@ Ongoing Goal использует тот же `--dsw-radius-lg`, что и шт�
 ## Verification scope
 
 Синтаксис JavaScript, локальные тесты, ресурсы пакета и live-регистрация слота проверяются при установке. Если в текущей среде нет браузерного управления, итоговая отрисовка и реальные pointer/keyboard-жесты требуют проверки пользователем в подключённом интерфейсе; успешная регистрация сама по себе не подтверждает визуальное соответствие.
+
+## DSH 0.3.0-rc.4
+
+`engines.dsh` уже был `>=0.3.0-rc.1 <0.4.0` и покрывает 0.3.0-rc.4 — декларация, версия 1.1.0 и код не менялись. API-изменений rc.2–rc.4 для используемых контрактов (`ctx.llm.listProviders/listModels/resolveModelInfo`, `ctx.agentDefaultModel.currentSelection()`, `sessionController.selectModel`, `sessionController.projections`, `modelDirectories`, слоты `conversation.composer.dock` и `conversation.input.dock`) нет.
+
+Проверено: `node build.mjs` — ок; `node --test test/*.test.mjs` — 23/23; `package.json` — валидный JSON без BOM. Живой прогон на rc.4 не выполнялся.

@@ -79,16 +79,16 @@
       },
       "versions": [
         {
-          "version": "1.16.1",
-          "publishTimestamp": 1795430115,
+          "version": "1.16.9",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/chat-switcher"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -100,8 +100,8 @@
         "ru": "Codex Native"
       },
       "description": {
-        "en": "Native Codex OAuth route with account model discovery, per-session Standard, Fast and Ultrafast when advertised by Codex, scoped replay and bounded transient retries. Uses the existing codex-native entry; does not create a second openai-codex owner. Retry defaults: 12, backoff 2–60 seconds. Unscoped stock-adapter history is reused as visible text/tool calls only, without opaque replay or reasoning.",
-        "ru": "Маршрут Codex OAuth с каталогом моделей аккаунта, режимами Standard, Fast и Ultrafast для сессии при наличии доступа по данным Codex, изолированным replay и ограниченными повторами временных ошибок. Использует существующую запись codex-native, не создаёт второго владельца openai-codex. По умолчанию 12 повторов, задержки 2–60 секунд. История штатного адаптера переносится в запрос только как текст и вызовы инструментов, без непривязанных скрытых replay-данных."
+        "en": "Native Codex OAuth route with account model discovery, per-session Standard, Fast and Ultrafast when advertised by Codex, scoped replay and bounded transient retries. Uses the existing codex-native entry; does not create a second openai-codex owner. Retry defaults: 12, backoff 2–60 seconds. Stream timeouts, disconnects and other confirmed transient Cloud failures can retry the same step through DSH. Unscoped stock-adapter history is reused as visible text/tool calls only, without opaque replay or reasoning.",
+        "ru": "Маршрут Codex OAuth с каталогом моделей аккаунта, режимами Standard, Fast и Ultrafast для сессии при наличии доступа по данным Codex, изолированным replay и ограниченными повторами временных ошибок. Использует существующую запись codex-native, не создаёт второго владельца openai-codex. По умолчанию 12 повторов, задержки 2–60 секунд. При таймауте, обрыве потока и других подтверждённых временных сбоях Cloud штатный retry повторяет только текущий шаг. История штатного адаптера переносится в запрос только как текст и вызовы инструментов, без непривязанных скрытых replay-данных."
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj48cGF0aCBkPSJtMTIgMTAtNyA4IDcgOG0xMi0xNiA3IDgtNyA4IiBzdHJva2U9IiM2NDg2YWUiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJtMjAgOC00IDIwIiBzdHJva2U9IiM2NWFhODciIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K",
       "repository": {
@@ -117,16 +117,16 @@
       },
       "versions": [
         {
-          "version": "0.2.2-rc.5-catalog.1.replay.1.retry.1.ultrafast.1.compaction.1.recovery.1.cloud-default.1",
-          "publishTimestamp": 1795430115,
+          "version": "1.0.0-rc.2",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/codex-native"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -154,16 +154,16 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/codex-overload-recovery"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -193,16 +193,16 @@
       },
       "versions": [
         {
-          "version": "1.0.1",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/composer-dock-reserve"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -214,8 +214,8 @@
         "ru": "Подсказка composer"
       },
       "description": {
-        "en": "Set any empty-composer placeholder in Plugins → Composer placeholder. Saved for this profile and shared by connected browsers. An empty value hides the hint. Drafts and command hints are unchanged.",
-        "ru": "Произвольный текст в пустом поле ввода: Plugins → Подсказка composer. Значение сохраняется для профиля и общее для подключённых браузеров. Пустое значение скрывает подсказку. Черновики и подсказки команд не изменяются."
+        "en": "Set any empty-composer placeholder in Plugins → Composer placeholder. Saved for this profile and shared by connected browsers. An empty value keeps the built-in prompt. Drafts and command hints are unchanged.",
+        "ru": "Произвольный текст в пустом поле ввода: Plugins → Подсказка composer. Значение сохраняется для профиля и общее для подключённых браузеров. Пустое значение оставляет встроенную подсказку. Черновики и подсказки команд не изменяются."
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2Ij48cGF0aCBkPSJNOCAxMGgyMHYxNEgxNWwtNSA0di00SDh6IiBmaWxsPSJub25lIiBzdHJva2U9IiM2MDg5YWQiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMiAxNWgxMm0tMTIgNGg4IiBzdHJva2U9IiM2MDg5YWQiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+DQo=",
       "repository": {
@@ -230,16 +230,16 @@
       },
       "versions": [
         {
-          "version": "1.1.1",
-          "publishTimestamp": 1795430115,
+          "version": "2.0.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/composer-placeholder"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -268,16 +268,16 @@
       },
       "versions": [
         {
-          "version": "1.0.1",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/content-origin"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -307,16 +307,16 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/draft-preservation"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -328,8 +328,8 @@
         "ru": "Защищённый доступ с телефона"
       },
       "description": {
-        "en": "Adds HTTPS phone access to the existing Desktop using native DSH token/cookie verification on every route. A private Windows CA is trusted once on the phone; the server identity and QR follow any selected adapter IPv4, including virtual, VPN and tunnel interfaces. There is no physical/private-address/default-gateway filter. No nginx, WSL or separate software. Unauthorized HTTP requests receive no response within a bounded quarantine (10 total, 3 per IP, 120 seconds); excess connections close. TCP/TLS metadata remain observable. Choose an adapter in Settings → Phone access with @local/dsh-phone-settings, or use the local connection document. Secret links grant owner access. Disable the whole bundle to close the listener; the CA is not automatically removed.",
-        "ru": "HTTPS-вход к существующему Desktop: каждый маршрут проверяет штатный авторизатор DSH. Свой ЦС один раз устанавливается на телефон; сертификат сервера и QR следуют за IPv4 любого выбранного адаптера, включая виртуальные, VPN и туннели. Адаптеры не фильтруются по типу, частному диапазону или наличию шлюза. Без nginx, WSL и отдельных программ. Неавторизованные HTTP-запросы молчат в пределах карантина (10 всего, 3 на IP, 120 секунд); сверх лимита соединение закрывается. TCP/TLS остаются обнаружимыми. Выберите адаптер через Настройки → Доступ с телефона (нужен @local/dsh-phone-settings); доступен и локальный документ подключения. Секретные ссылки дают полный доступ владельца. Для закрытия входа выключите весь набор; ЦС автоматически не удаляется."
+        "en": "Adds HTTPS phone access to the existing Desktop behind your own HTTPS front (for example Caddy) using native DSH token/cookie verification on every route. TLS is terminated by the front; the plugin only verifies the front certificate SAN and expiry for the configured node name and follows the local interface address that name resolves to. The phone must trust the root CA that issued the front certificate. No nginx, WSL or separate software. Unauthorized HTTP requests receive no response within a bounded quarantine (10 total, 3 per IP, 120 seconds); excess connections close. TCP/TLS metadata remain observable. Choose the node name in Settings → Phone access with @local/dsh-phone-settings, or use the local connection document. Secret links grant owner access. Disable the whole bundle to close the listener.",
+        "ru": "HTTPS-вход к существующему Desktop через ваш HTTPS-фронт (например, Caddy): каждый маршрут проверяет штатный авторизатор DSH. TLS завершает фронт; плагин только проверяет SAN и срок сертификата фронта для выбранного имени узла и следует локальному адресу интерфейса, в который разрешается это имя. Телефон должен доверять корню, выпустившему сертификат фронта. Без nginx, WSL и отдельных программ. Неавторизованные HTTP-запросы молчат в пределах карантина (10 всего, 3 на IP, 120 секунд); сверх лимита соединение закрывается. TCP/TLS остаются обнаружимыми. Выберите имя узла через Настройки → Доступ с телефона (нужен @local/dsh-phone-settings); доступен и локальный документ подключения. Секретные ссылки дают полный доступ владельца. Для закрытия входа выключите весь набор."
       },
       "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAAB0ElEQVR4nO3d0U3DMBRA0QSxmFdhB6ZgB1bxaPAVqarSJA558bv4nk9aWtc3iY2Q0mmSJEmSJEmSJEmSJOmM+dRvDaR8fP1sPV6/P+chg+1NTJS6MuFnx3JHvHnUUGuTfdVYIsN1DZYlVoSoaN2CUWLVnYm/e43rEowQqzZO9NZnujJaqmB37rhK0ARHf7Z5xFit0VrH/Px89Bm29uH/uk7s2Xr9qJ3h8rpXH4hv0+DqRRO6dlZFXDWGD0bbTL1Hv8F/UA+uVcvPItdjRLAeG5Ij77s8/hgueqxeEl9omfjluXccWAaDXQUMBmMwGIPBIHaJGZQbd4JbPMMOeP57q+d/GwwGYzAYgx3wvGb1XMPcdBzUM9IjzzAYg8EYDMZgMAaDMRiMwWAMBmMwGIPBGAzGYDAGgzEYjMFgDAZjMBiDwRgMxmAwBoMxGIzBYAwGYzAYg8EYDMZgMAaDMRiMwWAMBmMwGIPBGAzGYDAGgzEYjMFgUPfpKI33eMpyb40reYbBGAzGYDApvsqj53pTko0n3RnWctP+aAUWK90ukfC9YkOuYZmP4Jp4bF03HRknpiYcU6pdYqYJqonGsiXNIDN9j7MkSZIkSZIkSZKkqYtfAuyqIPj+wnEAAAAASUVORK5CYII=",
       "repository": {
@@ -345,16 +345,16 @@
       },
       "versions": [
         {
-          "version": "2.2.1",
-          "publishTimestamp": 1795430115,
+          "version": "3.2.2",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/dsh-phone-secure"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -366,8 +366,8 @@
         "ru": "Доступ с телефона — настройки"
       },
       "description": {
-        "en": "Settings → Phone access lists all network adapters without a type filter, including virtual, VPN, tunnel and disconnected interfaces. The choice is persisted; HTTPS uses the selected adapter IPv4 on port 63819 with a current secret link and QR. After an interrupted request the page verifies the saved choice and active gateway instead of falsely declaring startup failed. No-IPv4 adapters remain visible and selectable. Requires @local/dsh-phone-secure. Routing and Windows Firewall can require separate permission; no automatic administrator prompts. The QR grants owner access; keep it private.",
-        "ru": "Настройки → Доступ с телефона: все сетевые адаптеры без фильтра типа, включая виртуальные, VPN, туннели и отключённые. Выбор сохраняется, HTTPS запускается на IPv4 выбранного адаптера и порту 63819; выдаются текущая секретная ссылка и QR. После прерванного запроса раздел заново проверяет сохранённый выбор и активный шлюз, а не объявляет запуск неудачным. Адаптер без IPv4 остаётся в списке и может быть сохранён. Нужен @local/dsh-phone-secure. Маршрутизация и Windows Firewall могут требовать отдельного разрешения; автоматического повышения прав нет. QR даёт права владельца — храните его в тайне."
+        "en": "Settings → Phone access sets the DNS node name (for example node.example) on your private network for secure phone access. The phone opens https://<hostname> on port 443; TLS is terminated by the existing HTTPS front (Caddy), so no CA download or per-phone certificate installation is needed beyond the root CA already trusted on the phone. Saving restarts the secure gateway and shows a current secret link and QR. Requires @local/dsh-phone-secure 3.2.x (gateway status version 3). The QR grants owner access; keep it private.",
+        "ru": "Настройки → Доступ с телефона: DNS-имя узла (например, node.example) в вашей внутренней сети для защищённого доступа с телефона. Телефон открывает https://<имя узла> на порту 443; TLS завершает существующий HTTPS-фронт (Caddy), поэтому скачивание CA и установка сертификата на телефон не требуются — достаточно корня, уже доверенного на телефоне. Сохранение перезапускает защищённый шлюз и показывает актуальную секретную ссылку и QR. Нужен @local/dsh-phone-secure 3.2.x (версия статуса шлюза 3). QR даёт права владельца — храните его в тайне."
       },
       "icon": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGwAAABsCAYAAACPZlfNAAAB0ElEQVR4nO3d0U3DMBRA0QSxmFdhB6ZgB1bxaPAVqarSJA558bv4nk9aWtc3iY2Q0mmSJEmSJEmSJEmSJOmM+dRvDaR8fP1sPV6/P+chg+1NTJS6MuFnx3JHvHnUUGuTfdVYIsN1DZYlVoSoaN2CUWLVnYm/e43rEowQqzZO9NZnujJaqmB37rhK0ARHf7Z5xFit0VrH/Px89Bm29uH/uk7s2Xr9qJ3h8rpXH4hv0+DqRRO6dlZFXDWGD0bbTL1Hv8F/UA+uVcvPItdjRLAeG5Ij77s8/hgueqxeEl9omfjluXccWAaDXQUMBmMwGIPBIHaJGZQbd4JbPMMOeP57q+d/GwwGYzAYgx3wvGb1XMPcdBzUM9IjzzAYg8EYDMZgMAaDMRiMwWAMBmMwGIPBGAzGYDAGgzEYjMFgDAZjMBiDwRgMxmAwBoMxGIzBYAwGYzAYg8EYDMZgMAaDMRiMwWAMBmMwGIPBGAzGYDAGgzEYjMFgUPfpKI33eMpyb40reYbBGAzGYDApvsqj53pTko0n3RnWctP+aAUWK90ukfC9YkOuYZmP4Jp4bF03HRknpiYcU6pdYqYJqonGsiXNIDN9j7MkSZIkSZIkSZKkqYtfAuyqIPj+wnEAAAAASUVORK5CYII=",
       "repository": {
@@ -383,16 +383,50 @@
       },
       "versions": [
         {
-          "version": "1.2.1",
-          "publishTimestamp": 1795430115,
+          "version": "3.0.3",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/dsh-phone-settings"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/mcp-servers-admin",
+      "title": {
+        "en": "MCP servers admin"
+      },
+      "description": {
+        "en": "Host tools for adding, changing, removing, restarting and probing MCP servers in the live DSH profile."
+      },
+      "repository": {
+        "url": "https://github.com/romastra/dsh-plugins",
+        "directory": "packages/mcp-servers-admin"
+      },
+      "metadata": {
+        "category": "tools",
+        "labels": [
+          "own"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1798146409,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/romastra/dsh-plugins",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "path": "packages/mcp-servers-admin"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -421,16 +455,16 @@
       },
       "versions": [
         {
-          "version": "1.0.1",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/mcp-task-bridge"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -460,16 +494,127 @@
       },
       "versions": [
         {
-          "version": "1.0.6",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.0",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/reasoning-depth"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/rightbar-window-fit",
+      "title": {
+        "en": "Right panel window fit",
+        "ru": "Подгонка окна под правую панель"
+      },
+      "description": {
+        "en": "Grows a window no wider than 65% of the screen by the width of the right sidebar when the panel opens, and shrinks it back when the panel closes, so the conversation keeps its width; wider windows are left alone. Dragging the window's right edge while the panel is open resizes the panel and keeps the conversation width; the panel never goes below its minimum. The panel opens without its native animation and the conversation does not repaint at the old window size. Triple-press the panel shortcut within one second to open the panel once without resizing the window; the next opening fits normally again.",
+        "ru": "Расширяет окно не шире 65% экрана на ширину правой панели при её открытии и возвращает прежний размер при закрытии, чтобы ширина диалога не менялась; более широкие окна не трогаются. Перетаскивание правого края окна при открытой панели меняет ширину панели, сохраняя ширину диалога; панель не становится уже своего минимума. Панель открывается без родной анимации, а диалог не перерисовывается под старую ширину окна. Тройное нажатие горячей клавиши панели в течение секунды открывает её один раз без расширения окна; следующее открытие снова подгоняет окно."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJpZ2h0IHBhbmVsIHdpbmRvdyBmaXQiPgogIDxyZWN0IHg9IjYiIHk9IjEyIiB3aWR0aD0iNDQiIGhlaWdodD0iNDAiIHJ4PSI2IiBmaWxsPSJub25lIiBzdHJva2U9IiMyNDdiYmYiIHN0cm9rZS13aWR0aD0iNCIvPgogIDxyZWN0IHg9IjM2IiB5PSIxOCIgd2lkdGg9IjIwIiBoZWlnaHQ9IjI4IiByeD0iMyIgZmlsbD0iIzI0N2JiZiIgZmlsbC1vcGFjaXR5PSIwLjg1Ii8+CiAgPHBhdGggZD0iTTUyIDI0bDYgOC02IDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzI0N2JiZiIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPC9zdmc+Cg==",
+      "repository": {
+        "url": "https://github.com/romastra/dsh-plugins",
+        "directory": "packages/rightbar-window-fit"
+      },
+      "metadata": {
+        "category": "interface",
+        "labels": [
+          "own"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.4.1",
+          "publishTimestamp": 1798146409,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/romastra/dsh-plugins",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "path": "packages/rightbar-window-fit"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "search-sessions-fulltext",
+      "title": {
+        "en": "search-sessions-fulltext",
+        "ru": "search-sessions-fulltext"
+      },
+      "description": {
+        "en": "Search session titles and conversation text. Open a match without dismissing the results.",
+        "ru": "Поиск по заголовкам и переписке. Открывает совпадение, не закрывая выдачу."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNMjcgMTVWMTFhMyAzIDAgMCAwLTMtM0gxMWEzIDMgMCAwIDAtMyAzdjEwYTMgMyAwIDAgMCAzIDNoMXY0bDUtNCIgc3Ryb2tlPSIjNTQ4ZmQ5IiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTEyIDEzaDEwbS0xMCA0aDUiIHN0cm9rZT0iIzU0OGZkOSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8Y2lyY2xlIGN4PSIyMyIgY3k9IjIxIiByPSI0LjYiIHN0cm9rZT0iIzM2YTY5YiIgc3Ryb2tlLXdpZHRoPSIyLjEiLz4KICA8cGF0aCBkPSJtMjYuNSAyNC41IDMgMyIgc3Ryb2tlPSIjMzZhNjliIiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=",
+      "repository": {
+        "url": "https://github.com/romastra/dsh-plugins",
+        "directory": "packages/search-sessions-fulltext"
+      },
+      "metadata": {
+        "category": "interface",
+        "labels": [
+          "own"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.1.2",
+          "publishTimestamp": 1798146409,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/romastra/dsh-plugins",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "path": "packages/search-sessions-fulltext"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/session-dispatcher",
+      "title": {
+        "en": "Session dispatcher",
+        "ru": "Диспетчер сессии"
+      },
+      "description": {
+        "en": "Configures a new chat and per-chat dispatcher settings: tool mask and presets, subagent model route, orchestration instruction, and Agent Teamwork.",
+        "ru": "Настраивает новый чат и диспетчер для отдельного чата: маску инструментов и пресеты, модель субагента, инструкцию оркестрации и Agent Teamwork."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik5ldyBjaGF0IHNldHRpbmdzIj4KICA8cmVjdCB4PSI1LjUiIHk9IjYuNSIgd2lkdGg9IjI1IiBoZWlnaHQ9IjIzIiByeD0iNS41IiBmaWxsPSIjNGY3Y2ZmIi8+CiAgPHJlY3QgeD0iOSIgeT0iMTEiIHdpZHRoPSIxMiIgaGVpZ2h0PSIyIiByeD0iMSIgZmlsbD0iI2ZmZmZmZiIgb3BhY2l0eT0iMC45MiIvPgogIDxjaXJjbGUgY3g9IjIzLjUiIGN5PSIxMiIgcj0iMS44IiBmaWxsPSIjZmZmZmZmIi8+CiAgPHJlY3QgeD0iOSIgeT0iMTciIHdpZHRoPSI5IiBoZWlnaHQ9IjIiIHJ4PSIxIiBmaWxsPSIjZmZmZmZmIiBvcGFjaXR5PSIwLjc1Ii8+CiAgPGNpcmNsZSBjeD0iMjAuNSIgY3k9IjE4IiByPSIxLjgiIGZpbGw9IiNmZmZmZmYiLz4KICA8cGF0aCBkPSJNOSAyMy4ybDIuMSAyLjEgNC4yLTQuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K",
+      "repository": {
+        "url": "https://github.com/romastra/dsh-plugins",
+        "directory": "packages/session-dispatcher"
+      },
+      "metadata": {
+        "category": "models",
+        "labels": [
+          "own"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.1",
+          "publishTimestamp": 1798146409,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/romastra/dsh-plugins",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "path": "packages/session-dispatcher"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -499,16 +644,16 @@
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1795430115,
+          "version": "1.1.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/session-log-project"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -538,16 +683,16 @@
       },
       "versions": [
         {
-          "version": "1.7.0",
-          "publishTimestamp": 1795430115,
+          "version": "1.7.2",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/sound-notifications"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -559,8 +704,8 @@
         "ru": "SSH через Pageant"
       },
       "description": {
-        "en": "Discover authorized SSH hosts through the Windows Pageant agent. Install disabled; setup and your own private host definitions are required.",
-        "ru": "Доступ к вашим SSH-хостам через уже запущенный Pageant в Windows. По умолчанию выключен; нужен приватный список хостов и выбранный отпечаток ключа."
+        "en": "Python SSH MCP 1.5.2 with three example hosts (node-a.example, node-b.example, node-c.example; the user comes from hosts.toml) and one pinned Pageant key per host. The server is registered in the built-in MCP manager; its server list and editor are the MCP servers section on this same plugin page, below the source block (the MCP server manager card in Built-in plugins shows service state only). Default loop: ssh_task (run/start/wait/logs/list/stop) with job state kept on the host; ssh_exec_run for short commands. BM25 discovers the remaining schemas on demand; stdout is capped at 8 KiB and stderr at 2 KiB. Commands use the host user's real permissions, not an OS sandbox. Pageant must already be running with the selected key.",
+        "ru": "Python SSH MCP 1.5.2 с тремя хостами-примерами (node-a.example, node-b.example, node-c.example; пользователь берётся из hosts.toml) и одним закреплённым ключом Pageant на хост. Сервер регистрируется в штатном менеджере MCP; список серверов и его правка — секция «MCP-серверы» на этой же странице плагина, ниже блока Source (карточка MCP server manager в Built-in plugins показывает только состояние сервиса). Рабочий цикл: ssh_task (run/start/wait/logs/list/stop) с состоянием задания на самом хосте; ssh_exec_run для коротких команд. BM25 открывает остальные схемы по запросу; stdout 8 КиБ, stderr 2 КиБ. Команды и файлы — с правами пользователя хоста, это не песочница ОС. Pageant должен быть уже запущен с нужным ключом."
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj48cGF0aCBkPSJNNi41IDguNWgyM3YxNmgtMjN6IiBzdHJva2U9IiM0Mzg0YjciIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Im0xMC41IDEzIDMuNSAzLTMuNSAzbTYgMGg0IiBzdHJva2U9IiM0Mzg0YjciIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMjIuNSIgY3k9IjI1LjUiIHI9IjMiIHN0cm9rZT0iIzQ0OGE3OCIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBhdGggZD0ibTIwLjIgMjcuNC00IDMuMW0xLjQtMS4xIDEuMSAxLjEiIHN0cm9rZT0iIzQ0OGE3OCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K",
       "repository": {
@@ -576,16 +721,16 @@
       },
       "versions": [
         {
-          "version": "1.0.2",
-          "publishTimestamp": 1795430115,
+          "version": "1.3.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/ssh-pageant-mcp"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -598,9 +743,9 @@
         "zh": "界面缩放"
       },
       "description": {
-        "en": "One magnifier on the right of the chat toolbar opens a vertical slider: track 30% of window height, an opaque circular thumb with grip detail (7% of track length, minimum 24px) and a minimum 48px touch target. Fixed 50%, 100% and 300% labels sit beside—not across—the draggable strip. Local inverse zoom keeps its size unchanged at every UI zoom. Native DSH 0.2.2-rc.3 menus, submenus, hover cards and tooltips use normalized viewport positioning while their visible content stays zoomed. Steps use ln(zoom) = 0.1; the separate 100% scale label has an extra sticky step on each side during dragging only. Ctrl/Cmd + Shift + plus/minus uses the log steps with no dead presses at 100%; Ctrl/Cmd + Shift + 0 resets. The 50–300% preference is saved only in this browser’s localStorage, with full precision; dragging saves on release. Desktop and phone are independent. Same-origin tabs in one browser share the value. New browser storage starts at 100%, not the old profile value. If storage is blocked, zoom works in tab memory with an unsaved-value warning. Escape or an outside click closes the panel. Also available in Settings → General → Interface zoom. Uses CSS document zoom, not native Electron page zoom; embedded native surfaces are not controlled.",
-        "ru": "Одна лупа справа в верхней панели чата открывает вертикальный слайдер: дорожка 30% высоты окна, контрастный круглый рычажок с рельефом (7% длины, минимум 24px) и областью захвата не менее 48px. Неподвижные подписи 50%, 100% и 300% находятся сбоку, а не поперёк дорожки. Локальный антизум сохраняет их размер при любом масштабе UI. Штатные меню, подменю, hover-карточки и подсказки DSH 0.2.2-rc.3 используют нормализованный слой экранных координат, сохраняя увеличенный размер содержимого. Шаг ln(zoom) = 0.1; отдельная подпись 100% и дополнительная зона прилипания на один шаг с каждой стороны действуют при перетаскивании. Ctrl/Cmd + Shift + плюс/минус меняют логарифмический шаг без пустых нажатий на 100%; Ctrl/Cmd + Shift + 0 сбрасывает масштаб. Диапазон 50–300%, значение с полной точностью сохраняется только в localStorage этого браузера; при перетаскивании — при отпускании. Десктоп и телефон независимы, вкладки одного браузера на одном origin делят значение. Новое хранилище начинает со 100%, старое значение профиля не импортируется. При запрете хранения масштаб действует в памяти вкладки с предупреждением. Escape или щелчок снаружи закрывает панель. Также доступно Настройки → Общие → Масштаб интерфейса. Используется CSS-зум документа, не нативный зум Electron; встроенные нативные поверхности не управляются.",
-        "zh": "聊天顶部工具栏右侧的单个放大镜打开垂直滑块：轨道长为窗口高度的 30%，带抓握细节的实心圆形滑块直径为轨道长的 7%（至少 24px），触摸区域至少 48px。固定的 50%、100%、300% 刻度放在轨道侧边而非轨道上。局部反向缩放保持其尺寸不随界面缩放改变。DSH 0.2.2-rc.3 原生菜单、子菜单、悬停卡片和提示采用统一的视口定位单位，内容仍保留选定缩放。ln(zoom) 步长为 0.1；拖动时，独立的 100% 刻度两侧各增加一个步长的吸附区。Ctrl/Cmd + Shift + 加号/减号按对数步长调整，在 100% 不会空按；Ctrl/Cmd + Shift + 0 重置。50–300% 的偏好以完整精度仅保存在当前浏览器的 localStorage 中，拖动在释放时保存。桌面端和手机互不影响，同一浏览器的同源标签页共享数值。新的浏览器存储从 100% 开始，不导入旧配置值；存储被禁止时仍在标签页内存中生效并提示未保存。Escape 或点击外部关闭。也可前往设置 → 常规 → 界面缩放。使用文档 CSS 缩放而非 Electron 原生页面缩放，不控制内嵌原生界面。"
+        "en": "One magnifier on the right of the chat toolbar opens a vertical slider: track 30% of window height, an opaque circular thumb with grip detail (7% of track length, minimum 24px) and a minimum 48px touch target. Fixed 50%, 100% and 300% labels sit beside—not across—the draggable strip. Local inverse zoom keeps its size unchanged at every UI zoom. Native DSH 0.3.0-rc.1 menus, submenus, hover cards and tooltips use normalized viewport positioning while their visible content stays zoomed. Steps use ln(zoom) = 0.1; the separate 100% scale label has an extra sticky step on each side during dragging only. Ctrl/Cmd + Shift + plus/minus uses the log steps with no dead presses at 100%; Ctrl/Cmd + Shift + 0 resets. The 50–300% preference is saved only in this browser’s localStorage, with full precision; dragging saves on release. Chrome’s mobile layout and “Desktop site” keep separate zoom values, so switching modes does not overwrite the other one. Desktop and phone are independent. Same-origin tabs in one browser share the value. New browser storage starts at 100%, not the old profile value. If storage is blocked, zoom works in tab memory with an unsaved-value warning. Escape or an outside click closes the panel. Also available in Settings → General → Interface zoom. Uses CSS document zoom, not native Electron page zoom; embedded native surfaces are not controlled.",
+        "ru": "Одна лупа справа в верхней панели чата открывает вертикальный слайдер: дорожка 30% высоты окна, контрастный круглый рычажок с рельефом (7% длины, минимум 24px) и областью захвата не менее 48px. Неподвижные подписи 50%, 100% и 300% находятся сбоку, а не поперёк дорожки. Локальный антизум сохраняет их размер при любом масштабе UI. Штатные меню, подменю, hover-карточки и подсказки DSH 0.3.0-rc.1 используют нормализованный слой экранных координат, сохраняя увеличенный размер содержимого. Шаг ln(zoom) = 0.1; отдельная подпись 100% и дополнительная зона прилипания на один шаг с каждой стороны действуют при перетаскивании. Ctrl/Cmd + Shift + плюс/минус меняют логарифмический шаг без пустых нажатий на 100%; Ctrl/Cmd + Shift + 0 сбрасывает масштаб. Диапазон 50–300%, значение с полной точностью сохраняется только в localStorage этого браузера; при перетаскивании — при отпускании. Мобильная раскладка Chrome и режим «Desktop site» хранят зум раздельно: переключение режима не сбрасывает другое значение. Десктоп и телефон независимы, вкладки одного браузера на одном origin делят значение. Новое хранилище начинает со 100%, старое значение профиля не импортируется. При запрете хранения масштаб действует в памяти вкладки с предупреждением. Escape или щелчок снаружи закрывает панель. Также доступно Настройки → Общие → Масштаб интерфейса. Используется CSS-зум документа, не нативный зум Electron; встроенные нативные поверхности не управляются.",
+        "zh": "聊天顶部工具栏右侧的单个放大镜打开垂直滑块：轨道长为窗口高度的 30%，带抓握细节的实心圆形滑块直径为轨道长的 7%（至少 24px），触摸区域至少 48px。固定的 50%、100%、300% 刻度放在轨道侧边而非轨道上。局部反向缩放保持其尺寸不随界面缩放改变。DSH 0.3.0-rc.1 原生菜单、子菜单、悬停卡片和提示采用统一的视口定位单位，内容仍保留选定缩放。ln(zoom) 步长为 0.1；拖动时，独立的 100% 刻度两侧各增加一个步长的吸附区。Ctrl/Cmd + Shift + 加号/减号按对数步长调整，在 100% 不会空按；Ctrl/Cmd + Shift + 0 重置。50–300% 的偏好以完整精度仅保存在当前浏览器的 localStorage 中，拖动在释放时保存。Chrome 移动版布局与“桌面版网站”分别保存缩放值，切换模式不会覆盖另一模式。桌面端和手机互不影响，同一浏览器的同源标签页共享数值。新的浏览器存储从 100% 开始，不导入旧配置值；存储被禁止时仍在标签页内存中生效并提示未保存。Escape 或点击外部关闭。也可前往设置 → 常规 → 界面缩放。使用文档 CSS 缩放而非 Electron 原生页面缩放，不控制内嵌原生界面。"
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cmVjdCB4PSI2LjUiIHk9IjcuNSIgd2lkdGg9IjIzIiBoZWlnaHQ9IjIxIiByeD0iNCIgc3Ryb2tlPSIjNGI4ZWVlIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8cGF0aCBkPSJNNy41IDEzaDIxIiBzdHJva2U9IiM0YjhlZWUiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xNy41IDE3djhtLTQtNGg4IiBzdHJva2U9IiM0YjhlZWUiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==",
       "repository": {
@@ -615,16 +760,16 @@
       },
       "versions": [
         {
-          "version": "1.5.0",
-          "publishTimestamp": 1795430115,
+          "version": "1.7.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/ui-zoom"
           },
           "engines": {
-            "dsh": ">=0.2.2-rc.3 <0.3.0"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -655,16 +800,16 @@
       },
       "versions": [
         {
-          "version": "1.2.8",
-          "publishTimestamp": 1795430115,
+          "version": "1.4.2",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/voice-ext-inference"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -693,16 +838,16 @@
       },
       "versions": [
         {
-          "version": "2.2.1",
-          "publishTimestamp": 1795430115,
+          "version": "2.3.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/web-search-chrome-ai"
           },
           "engines": {
-            "dsh": "0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -730,16 +875,53 @@
       },
       "versions": [
         {
-          "version": "1.1.0",
-          "publishTimestamp": 1795430115,
+          "version": "1.2.1",
+          "publishTimestamp": 1798146409,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "3d274d9b661007749cd8e5746e25407ae9cbbdfb",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
             "path": "packages/workspace-colors"
           },
           "engines": {
-            "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@local/workspace-default-mode",
+      "title": {
+        "en": "Workspace defaults",
+        "ru": "Настройки Workspace по умолчанию"
+      },
+      "description": {
+        "en": "Right-click a Workspace (or open its … menu) to set two defaults for its conversations. Default mode picks the permission mode (Read Only, Workspace Write, Full access, and Auto review while its plugin is loaded); Session mode picks the agent preset, using the same names the composer and the session header show, for example Standard mode, PTC mode and Creator mode. Each item shows the saved value, and Follow DSH default resets it. The choice applies when a conversation is created or reopened, and immediately to the blank conversation open in that Workspace; a conversation that has started keeps its own modes, and a blank one follows the Workspace default again when reopened, so a one-off pick there is replaced. Auto review is experimental and is never a DSH-wide default. Values are saved in this DSH profile; folders, titles and started conversations are not changed.",
+        "ru": "Нажмите правой кнопкой на Workspace (или откройте меню …), чтобы задать два значения по умолчанию. «Режим по умолчанию» — режим разрешений (только чтение, запись в рабочей области, полный доступ, а также Auto review, пока включён его плагин); «Режим сессии» — пресет агента с теми же названиями, что показывает композер и заголовок сессии: например, Standard mode, PTC mode, Creator mode. Пункт меню показывает сохранённое значение, «Как в DSH» сбрасывает его. Значение применяется при создании или переоткрытии диалога и сразу к пустому открытому диалогу в этом Workspace; начатый диалог сохраняет свои режимы, а пустой при переоткрытии снова следует режиму Workspace, поэтому разовый выбор в нём будет заменён. Auto review экспериментален и не может быть общим значением DSH. Значения сохраняются в профиле DSH; каталоги, заголовки и начатые диалоги не изменяются."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IldvcmtzcGFjZSB3aXRoIGEgc2VsZWN0ZWQgZGVmYXVsdCBtb2RlIj4KICA8cmVjdCB4PSI2IiB5PSI3LjUiIHdpZHRoPSIyNCIgaGVpZ2h0PSIyMSIgcng9IjQuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOEE4RkEzIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8cmVjdCB4PSIxMC41IiB5PSIxMC41IiB3aWR0aD0iMTUiIGhlaWdodD0iNCIgcng9IjIiIGZpbGw9IiM2QzhDRkYiLz4KICA8cmVjdCB4PSIxMC41IiB5PSIxNy41IiB3aWR0aD0iMTIiIGhlaWdodD0iMyIgcng9IjEuNSIgZmlsbD0iIzhBOEZBMyIgb3BhY2l0eT0iMC43Ii8+CiAgPHJlY3QgeD0iMTAuNSIgeT0iMjIuNSIgd2lkdGg9IjguNSIgaGVpZ2h0PSIzIiByeD0iMS41IiBmaWxsPSIjOEE4RkEzIiBvcGFjaXR5PSIwLjQ1Ii8+Cjwvc3ZnPgo=",
+      "repository": {
+        "url": "https://github.com/romastra/dsh-plugins",
+        "directory": "packages/workspace-default-mode"
+      },
+      "metadata": {
+        "category": "interface",
+        "labels": [
+          "own"
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.3.1",
+          "publishTimestamp": 1798146409,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/romastra/dsh-plugins",
+            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "path": "packages/workspace-default-mode"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.1 <0.4.0"
           }
         }
       ]
@@ -766,14 +948,14 @@
       },
       "versions": [
         {
-          "version": "1.3.12",
-          "publishTimestamp": 1794972204,
+          "version": "1.5.0",
+          "publishTimestamp": 1797860229,
           "source": {
             "type": "npm",
             "registry": "https://registry.npmjs.org/"
           },
           "engines": {
-            "dsh": ">=0.2.0-rc.1 <0.3.0-0"
+            "dsh": ">=0.2.2-rc.1 <0.4.0-0"
           }
         }
       ]

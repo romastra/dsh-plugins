@@ -1,4 +1,4 @@
-import { installCompletionChannel } from './completion-channel.js?rev=1.7.0';
+import { installCompletionChannel } from './completion-channel.js?rev=1.7.2';
 import { installCustomAudio, validateSoundReference } from './custom-audio.js?rev=1.4.0';
 import { classifyWorkOutcome } from './work-outcome.js';
 
@@ -63,7 +63,7 @@ export function installHost(ctx, config, { settleMs = 250, later = setTimeout, c
     async execute(args) {
       if (!['get', 'update', 'status'].includes(args.action)) throw new Error('Unknown action');
       const result = await settingsOperation(args.action, args.settings, args.expectedRevision);
-      return args.action === 'status' ? { ...result, pluginVersion: '1.7.0', delivery: channel.status(), pendingStops: [...candidates.keys()] } : result;
+      return args.action === 'status' ? { ...result, pluginVersion: '1.7.2', delivery: channel.status(), pendingStops: [...candidates.keys()] } : result;
     },
   });
   ctx.tools.register({

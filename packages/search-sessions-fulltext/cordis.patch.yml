@@ -1,0 +1,4 @@
+- insert:
+    - id: search-sessions-fulltext
+      name: search-sessions-fulltext
+      config: {}

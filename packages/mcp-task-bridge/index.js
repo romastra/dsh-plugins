@@ -8,9 +8,47 @@ import { runTask } from './engine.js';
 export const name = 'mcp-task-bridge';
 export const inject = ['tools', 'jobs', 'agents'];
 
-// engines.dsh is an explicit union of tested releases; reject all other anchors.
+// engines.dsh is the compatibility range declared to the loader; the running
+// DSH anchor must satisfy the same range. Exact versions and `||` unions work too.
 const dshEngine = createRequire(import.meta.url)('./package.json').engines.dsh;
-const supportedDshVersions = new Set(dshEngine.split('||').map(version => version.trim()));
+function parseDshVersion(value) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(value ?? '').trim());
+  if (!match) return null;
+  return { numbers: [Number(match[1]), Number(match[2]), Number(match[3])], prerelease: match[4] ? match[4].split('.') : [] };
+}
+function compareDshVersions(left, right) {
+  const a = parseDshVersion(left), b = parseDshVersion(right);
+  if (!a || !b) return null;
+  for (let i = 0; i < 3; i += 1) if (a.numbers[i] !== b.numbers[i]) return a.numbers[i] < b.numbers[i] ? -1 : 1;
+  if (!a.prerelease.length || !b.prerelease.length) return a.prerelease.length === b.prerelease.length ? 0 : (a.prerelease.length ? -1 : 1);
+  for (let i = 0; i < Math.max(a.prerelease.length, b.prerelease.length); i += 1) {
+    const x = a.prerelease[i], y = b.prerelease[i];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const xn = /^\d+$/.test(x), yn = /^\d+$/.test(y);
+    if (xn && yn) return Number(x) < Number(y) ? -1 : 1;
+    if (xn !== yn) return xn ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return 0;
+}
+export function supportsDshVersion(version, range = dshEngine) {
+  if (typeof range !== 'string' || typeof version !== 'string') return false;
+  return range.split('||').map(part => part.trim()).filter(Boolean).some(set => set.split(/\s+/).every(token => {
+    const match = /^(>=|<=|>|<|=)?(.+)$/.exec(token);
+    if (!match) return false;
+    const cmp = compareDshVersions(version, match[2]);
+    if (cmp === null) return false;
+    switch (match[1]) {
+      case '>=': return cmp >= 0;
+      case '<=': return cmp <= 0;
+      case '>': return cmp > 0;
+      case '<': return cmp < 0;
+      default: return cmp === 0;
+    }
+  }));
+}
 
 const serverSchema = Schema.object({
   name: Schema.string().required().pattern(/^[A-Za-z0-9_-]{1,32}$/),
@@ -38,7 +76,7 @@ export async function apply(ctx, config) {
     const requireDSH = createRequire(join(directory, 'package.json'));
     let manifest;
     try { manifest = requireDSH('./package.json'); } catch { continue; }
-    if (manifest.name !== '@deepseek-ai/dsh' || !supportedDshVersions.has(manifest.version)) continue;
+    if (manifest.name !== '@deepseek-ai/dsh' || !supportsDshVersion(manifest.version, dshEngine)) continue;
     const { createUserMessage } = await import(pathToFileURL(requireDSH.resolve('@deepseek-ai/dsh-llm')).href);
     return install(ctx, config, createUserMessage);
   }

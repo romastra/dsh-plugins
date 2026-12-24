@@ -25,9 +25,24 @@ export function createExportService(ctx, logApi, { compressionLevel = 6 } = {}) 
     const rootContent = await logApi.readSessionLogText(deps.sessionPersistence, sessionId, signal);
     if (rootContent === undefined) throw new ExportError('session-not-found', 'Session not found.', 404);
     signal.throwIfAborted();
-    // Read the effective directory through its domain owner, not the initial
-    // header or a global process cwd. This also handles worktrees and cwd changes.
-    const cwd = await ctx.sessionQuery.inspectSession(sessionId, session => ctx.workingDirectory.get(session), signal);
+    // Read the effective directory from its owner's published projection, not the
+    // initial header or a global process cwd. DSH 0.3.0 removed
+    // sessionQuery.inspectSession(), so observeSession() is the replacement; the
+    // value is computed to the end of the log for live and cold sessions alike
+    // (the upgrade guide's migration step), and the lease must be released.
+    const observation = await ctx.sessionQuery.observeSession(sessionId, { signal });
+    let cwd;
+    try {
+      cwd = observation.projections?.values?.['workingDirectory'];
+    } finally {
+      observation[Symbol.dispose]?.();
+    }
+    // A null projection means no directory was recorded. workingDirectory.get()
+    // used the deployment directory in that case; use the same documented fallback.
+    if (typeof cwd !== 'string' || cwd.length === 0) cwd = ctx.workingDirectory.defaultDirectory;
+    if (typeof cwd !== 'string' || cwd.length === 0) {
+      throw new ExportError('project-unavailable', 'The session project directory is unavailable.', 404);
+    }
     const root = await projectRoot(ctx.fs, cwd, signal);
     return { deps, rootContent, sessionId, root, filename: safeFilename(sessionId) };
   }

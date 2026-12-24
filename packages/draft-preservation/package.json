@@ -1,37 +1,20 @@
 {
   "name": "@local/draft-preservation",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Preserve new-chat attachments and the recorded agent preset while navigating between DSH chats.",
-  "engines": {
-    "dsh": "0.2.2-rc.3 || 0.2.2-rc.5"
-  },
+  "engines": { "dsh": ">=0.3.0-rc.1 <0.4.0" },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": [
-    "index.js",
-    "client.js",
-    "src",
-    "build.mjs",
-    "test/*.test.mjs",
-    "cordis.patch.yml",
-    "locale/*.json",
-    "icon.svg",
-    "README.md"
-  ],
-  "scripts": {
-    "build": "node build.mjs",
-    "test": "node --test test/*.test.mjs"
-  },
+  "files": ["index.js", "client.js", "src", "build.mjs", "test/*.test.mjs", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.mjs" },
   "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
+    "bundle": { "patch": "./cordis.patch.yml" },
     "client": {
       "platform": "web",
       "immediately": true,

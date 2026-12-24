@@ -1,7 +1,8 @@
-# Companion settings control the secure gateway adapter, never the Desktop listener.
+# Companion settings control the DNS node name of the secure gateway, never the Desktop listener.
+# Publishable template: no private paths. Set the real phone-access directory
+# in the profile cordis.patch.yml (override by id: phone-access-settings).
 - insert:
     - id: phone-access-settings
       name: '@local/dsh-phone-settings'
       config:
-        outputDir: !!js dshHomePath('phone-access')
-        port: 63819
+        outputDir: ''

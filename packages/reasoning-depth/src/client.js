@@ -171,7 +171,7 @@ export function createPlugin(React) {
     const progress = index < 0 ? 0 : stopPercent(index, view.choices.length);
     const levels = view.choices.map(item => item.name).join(' · ');
     const title = `${t('title')}: ${current.name}\n${levels}\n${allowed ? t('hint') : t('unavailable')}`;
-    return h('section', { className: 'rds-wrap', 'aria-label': t('title'), 'data-reasoning-depth': '1.0.6' },
+    return h('section', { className: 'rds-wrap', 'aria-label': t('title'), 'data-reasoning-depth': '1.1.0' },
       h('style', null, CSS),
       h('div', { className: 'rds-panel', 'data-busy': String(busy), 'data-readonly': String(!allowed), 'data-unset': String(index < 0) },
         h('div', { className: 'rds-row' },
@@ -244,15 +244,15 @@ export function createPlugin(React) {
         return h(Slider, { directory, allowed, t });
       }
       ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-        name: 'conversation.composer.dock', id: 'reasoning-depth-1.0.6', order: -10, locale: NS,
+        name: 'conversation.composer.dock', id: 'reasoning-depth-1.1.0', order: -10, locale: NS,
       }, Dock));
       function HeroDock(props) {
         const blank = props.useSession(session => session.blank && !session.removed && session.subagent === null);
         if (!blank) return null;
-        return h('div', { className: 'rds-hero', 'data-reasoning-depth-hero': '1.0.6' }, h(Dock, props));
+        return h('div', { className: 'rds-hero', 'data-reasoning-depth-hero': '1.1.0' }, h(Dock, props));
       }
       ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-        name: 'conversation.input.dock', id: 'reasoning-depth-hero-1.0.6', order: 100, locale: NS,
+        name: 'conversation.input.dock', id: 'reasoning-depth-hero-1.1.0', order: 100, locale: NS,
       }, HeroDock));
       // Match TodoPanel's theme radius. GoalBar's background pseudo-element inherits it.
       function GoalPanelCorners() {

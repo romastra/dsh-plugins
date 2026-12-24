@@ -20,7 +20,10 @@ const block = (content, index = 0) => ({ type: 'block-end', index, block: conten
 async function harness(t, sequence, policy = {}) {
   const root = new Context();
   t.after(() => root.fiber.dispose());
-  for (const name of ['dsh-session-projection', 'dsh-session', 'dsh-llm', 'dsh-tools', 'dsh-system-prompt', 'dsh-agent', 'dsh-tool-executor-native', 'dsh-llm-retry', 'dsh-agent-loop']) {
+  // DSH 0.3.0: session data/store are separate services; dsh-session is no longer a plugin.
+  await root.plugin(load('dsh-session-data-persisted').default);
+  await root.plugin(load('dsh-session-store').default);
+  for (const name of ['dsh-session-projection', 'dsh-llm', 'dsh-tools', 'dsh-system-prompt', 'dsh-agent', 'dsh-tool-registry-native', 'dsh-llm-retry', 'dsh-agent-loop']) {
     const module = load(name);
     await root.plugin(module.default ?? module);
   }

@@ -126,7 +126,7 @@ test('Client apply wires lifetime, overlay, read-only status and complete unload
   plugin.apply(ctx);
   assert.notEqual(sessions.create, originalCreate);
   assert.equal(typeof overlay.Component, 'function');
-  assert.equal(overlay.options.id, 'draft-preservation:1.0.0');
+  assert.equal(overlay.options.id, 'draft-preservation:1.1.1');
   assert.equal(provider.manifest.id, 'DraftPreservation');
   descriptor.resolve(binding);
   await settle();
@@ -137,7 +137,7 @@ test('Client apply wires lifetime, overlay, read-only status and complete unload
   assert.equal(holds, 1);
   const before = { holds, releases };
   const status = await provider.query('status', {});
-  assert.equal(status.version, '1.0.0');
+  assert.equal(status.version, '1.1.1');
   assert.equal(status.presetReuseProtected, true);
   assert.equal(status.attachments, 1);
   assert.equal(status.retainedSessions, 1);
@@ -163,7 +163,7 @@ test('Client apply wires lifetime, overlay, read-only status and complete unload
 
 test('display resources and exact DSH compatibility are included', async () => {
   const manifest = JSON.parse(await read('package.json'));
-  assert.equal(manifest.engines.dsh, '0.2.2-rc.3 || 0.2.2-rc.5');
+  assert.equal(manifest.engines.dsh, '>=0.3.0-rc.1 <0.4.0');
   assert.equal(manifest.exports['./icon'], './icon.svg');
   for (const language of ['en', 'ru', 'zh']) {
     const locale = JSON.parse(await read(`locale/${language}.json`));
@@ -174,5 +174,5 @@ test('display resources and exact DSH compatibility are included', async () => {
   assert.match(icon, /viewBox="0 0 36 36"/);
   assert.doesNotMatch(icon, /<script|<image|<foreignObject|<style|<text|onload=/);
   assert.ok(Buffer.byteLength(icon) < 256 * 1024);
-  assert.match(await read('README.md'), /0\.2\.2-rc\.3/);
+  assert.match(await read('README.md'), /0\.3\.0-rc\.4/);
 });

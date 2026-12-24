@@ -1,6 +1,6 @@
 // One cap shared by the DSH Host's WAV validation and the browser recorder.
 export const RIG_MAX_RECORDING_SECONDS = 240;
-// Polaris uses fixed 20s windows for interactive jobs (preview and final).
+// The pipeline server uses fixed 20s windows for interactive jobs (preview and final).
 export const RIG_WINDOW_SECONDS = 20;
 
 export function createRecordingBudget(sampleRate, advertisedSeconds) {

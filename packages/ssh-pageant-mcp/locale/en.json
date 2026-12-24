@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "SSH with Pageant",
-    "description": "Discover authorized SSH hosts through the Windows Pageant agent. Install disabled; setup and your own private host definitions are required."
+    "description": "Python SSH MCP 1.5.2 with three example hosts (node-a.example, node-b.example, node-c.example; the user comes from hosts.toml) and one pinned Pageant key per host. The server is registered in the built-in MCP manager; its server list and editor are the MCP servers section on this same plugin page, below the source block (the MCP server manager card in Built-in plugins shows service state only). Default loop: ssh_task (run/start/wait/logs/list/stop) with job state kept on the host; ssh_exec_run for short commands. BM25 discovers the remaining schemas on demand; stdout is capped at 8 KiB and stderr at 2 KiB. Commands use the host user's real permissions, not an OS sandbox. Pageant must already be running with the selected key."
   }
 }

@@ -23,7 +23,7 @@ const hooks = registerHooks({
     return nextLoad(url, context);
   },
 });
-const { install, Config } = await import('../index.js');
+const { install, Config, supportsDshVersion } = await import('../index.js');
 hooks.deregister();
 let messageSequence = 0;
 const createUserMessage = input => ({ ...input, id: `notice-${++messageSequence}`, role: 'user' });
@@ -279,4 +279,17 @@ test('Config enforces numerical bounds at the schema boundary', () => {
     { maxDurationMs: 604800001 }, { resultMaxBytes: 4095 }, { resultMaxBytes: 262145 }]) {
     assert.throws(() => Config(config(extra)));
   }
+});
+
+test('runtime DSH anchor follows the declared engines range and still accepts exact anchors', () => {
+  assert.equal(supportsDshVersion('0.3.0-rc.1'), true);
+  assert.equal(supportsDshVersion('0.3.0-rc.3'), true);
+  assert.equal(supportsDshVersion('0.3.0-rc.4'), true);
+  assert.equal(supportsDshVersion('0.3.0-rc.5'), true);
+  assert.equal(supportsDshVersion('0.3.0'), true);
+  assert.equal(supportsDshVersion('0.2.2-rc.5'), false);
+  assert.equal(supportsDshVersion('0.4.0'), false);
+  assert.equal(supportsDshVersion('0.3.0-rc.4', '0.3.0-rc.4'), true);
+  assert.equal(supportsDshVersion('0.3.0-rc.4', '0.2.2-rc.3 || 0.3.0-rc.4'), true);
+  assert.equal(supportsDshVersion('0.3.0-rc.4', '0.2.2-rc.3 || 0.2.2-rc.5'), false);
 });

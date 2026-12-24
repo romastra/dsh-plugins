@@ -1,5 +1,47 @@
-/** Both callers use the existing Host sessionController.selectModel operation. */
-export const inject = ['tools', 'sessionController'];
+/** The tool reads the Host LLM registry and the existing sessionController.selectModel operation. */
+export const inject = ['tools', 'sessionController', 'llm', 'agentDefaultModel'];
+
+/**
+ * Build the model catalog this tool reads. DSH 0.3.0 removed
+ * sessionController.modelCatalog(), so the registry is assembled from the same
+ * services ModelController.catalog() uses: provider groups, exact reasoning
+ * metadata, isolated provider failures, and the deployment default selection.
+ */
+async function buildModelCatalog(ctx, signal) {
+  const providers = ctx.llm.listProviders();
+  const results = await Promise.all(providers.map(async provider => {
+    try {
+      const models = await ctx.llm.listModels(provider.id);
+      const entries = await Promise.all(models.map(async model => {
+        const resolved = await ctx.llm.resolveModelInfo(provider.id, model.id, signal);
+        const reasoning = resolved.reasoning === undefined ? undefined : {
+          efforts: resolved.reasoning.efforts.map(effort => ({
+            id: effort.id,
+            name: effort.name,
+            ...(effort.description === undefined ? {} : { description: effort.description }),
+          })),
+          ...(resolved.reasoning.defaultEffort === undefined ? {} : { defaultEffort: resolved.reasoning.defaultEffort }),
+        };
+        return {
+          id: model.id,
+          name: model.name,
+          ...(reasoning === undefined ? {} : { reasoning }),
+        };
+      }));
+      return { kind: 'group', group: { id: provider.id, name: provider.name, models: entries } };
+    } catch (error) {
+      return {
+        kind: 'failure',
+        failure: { id: provider.id, name: provider.name, message: error instanceof Error ? error.message : String(error) },
+      };
+    }
+  }));
+  return {
+    default: ctx.agentDefaultModel.currentSelection(),
+    groups: results.flatMap(item => item.kind === 'group' ? [item.group] : []).filter(group => group.models.length > 0),
+    failures: results.flatMap(item => item.kind === 'failure' ? [item.failure] : []),
+  };
+}
 
 export function apply(ctx) {
   const controller = ctx.sessionController;
@@ -26,14 +68,19 @@ export function apply(ctx) {
       if (args.action === 'get' && args.effort !== undefined) throw new Error('effort is only accepted with action=set.');
       const sessionId = exec.agent.id;
       const [catalog, projection] = await Promise.all([
-        controller.modelCatalog(),
+        buildModelCatalog(ctx, exec.signal),
         controller.projections({ sessionId }, exec.signal),
       ]);
       if (!projection || projection.kind !== 'sequenced') throw new Error('The current session projection is not ready.');
       const current = projection.values.modelSelection?.next ?? catalog.default;
       const model = catalog.groups.find(group => group.id === current.provider)?.models.find(item => item.id === current.model);
       const reasoning = model?.reasoning;
-      if (!model) throw new Error('The selected model is unavailable in the current catalog.');
+      if (!model) {
+        const failure = catalog.failures.find(item => item.id === current.provider);
+        throw new Error(failure === undefined
+          ? 'The selected model is unavailable in the current catalog.'
+          : `The selected model's provider could not be listed: ${failure.message}`);
+      }
       if (args.action === 'set') {
         if (!reasoning || reasoning.efforts.length === 0) throw new Error('This model does not advertise configurable reasoning depth.');
         if (args.effort !== undefined && !reasoning.efforts.some(item => item.id === args.effort)) throw new Error('Unsupported effort. Use an id returned by action=get.');
