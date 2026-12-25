@@ -20,7 +20,11 @@ import {
   createDescriptors,
 } from './src/protocol.js'
 import { createStore } from './lib/store.js'
-import { authorizeConfiguredRoutes } from './lib/route-catalog.js'
+import {
+  authorizeConfiguredRoutes,
+  inspectPinnedEffort,
+  pinnedEffortConflictMessage,
+} from './lib/route-catalog.js'
 import {
   installGuard,
   installSurface,
@@ -36,8 +40,11 @@ const CORDIS_ORIGINAL = Symbol.for('cordis.original')
 const GUIDANCE_TEXT =
   'Prefer delegating independent or substantial work to `subagent` rather than doing everything yourself. ' +
   'Use other tools mainly for coordination, quick checks, and integrating results. ' +
-  'When an existing subagent already has suitable context for a new task, reuse it with `send_message` instead of starting a new one. ' +
-  'Verify subagent results before relying on them.'
+  'Before calling `subagent` with an explicit `provider`, `model`, or `reasoning_effort`, call `list_subagent_models` first (with provider and model when checking reasoning efforts) and use only the advertised values. ' +
+  'If session-dispatcher has pinned this session\'s subagent route, call `subagent` without `provider`, `model`, or `reasoning_effort`; the pinned route is applied automatically and conflicting fields are rejected. ' +
+  'Change a pinned route or effort only through the session-dispatcher UI/API (the dispatch button), never by editing storage or JSON files by hand. ' +
+  'If you get `UNSUPPORTED_REASONING_EFFORT` or `ACP_CONFIG_UNSUPPORTED`, do not retry blindly and do not silently switch to another model or effort: fix the pinned effort/setting through the dispatcher or report the exact error to the user. ' +
+  'Use `send_message` to continue an existing subagent that already has suitable context instead of creating duplicates; verify subagent results before relying on them, and when only waiting for subagents to finish remains, end your turn instead of polling.'
 const PROMPT_SECTION_NAME = 'session-dispatcher:orchestration'
 const WEB_SEARCH_PROMPT_NAME = 'session-dispatcher:web-search'
 const WEB_SEARCH_REMINDER_TEXT =
@@ -175,6 +182,8 @@ export function apply(ctx, config) {
     }
   }
 
+  const checkPinnedEffort = (route) => inspectPinnedEffort(route, optionalService(ctx, 'llm'))
+
   // --- tool surface (installed once, globally) ------------------------------
   let surface
   try {
@@ -185,6 +194,7 @@ export function apply(ctx, config) {
         const live = await readSubagentRoutes()
         return live.available ? live.routes : undefined
       },
+      getEffortStatus: checkPinnedEffort,
     })
     remember(() => surface.dispose())
   } catch (error) {
@@ -319,6 +329,25 @@ export function apply(ctx, config) {
           )?.reason ?? `subagent route ${pinnedRoute.provider}/${pinnedRoute.model} is not currently authorized`,
         }
       : null
+    // Pinned-effort diagnostics for existing records: inspect live exact-route
+    // metadata but never rewrite the stored pin here. Only a non-empty
+    // advertised list that excludes the pin is reported as incompatible.
+    const pinnedEffortCheck = pinnedRoute?.reasoningEffort
+      ? await checkPinnedEffort(pinnedRoute)
+      : { status: 'none', pinnedEffort: '', available: [] }
+    const pinnedEffortMessage = pinnedEffortCheck.status === 'invalid'
+      ? pinnedEffortConflictMessage(pinnedRoute, pinnedEffortCheck, 'use')
+      : null
+    const pinnedEffortUnavailable = pinnedEffortMessage === null
+      ? null
+      : {
+          provider: pinnedRoute.provider,
+          model: pinnedRoute.model,
+          pinnedEffort: pinnedEffortCheck.pinnedEffort,
+          available: [...pinnedEffortCheck.available],
+          ...(pinnedEffortCheck.defaultEffort === undefined ? {} : { defaultEffort: pinnedEffortCheck.defaultEffort }),
+          message: pinnedEffortMessage,
+        }
     const presets = [
       ...BUILTIN_PRESETS.map((preset) => ({
         id: preset.id,
@@ -358,6 +387,14 @@ export function apply(ctx, config) {
         liveChecked: routes.liveChecked === true,
       },
       subagentRouteUnavailable: pinnedUnavailable,
+      subagentEffort: {
+        status: pinnedEffortCheck.status,
+        pinnedEffort: pinnedEffortCheck.pinnedEffort ? pinnedEffortCheck.pinnedEffort : null,
+        available: [...(pinnedEffortCheck.available ?? [])],
+        ...(pinnedEffortCheck.defaultEffort === undefined ? {} : { defaultEffort: pinnedEffortCheck.defaultEffort }),
+        ...(pinnedEffortMessage === null ? {} : { message: pinnedEffortMessage }),
+      },
+      subagentEffortUnavailable: pinnedEffortUnavailable,
       agentTeam: await agentTeamSnapshot(sessionId, liveAgent),
       subagentRouteCapable,
     }
@@ -442,6 +479,15 @@ export function apply(ctx, config) {
               ? `subagent route ${label} is not in the allowed routes`
               : `subagent route ${label} cannot be saved: ${unavailable.reason}`,
           )
+        }
+        // Validate a pinned reasoning effort only when DSH advertises a
+        // non-empty effort list. Missing/stale metadata is unknown and allowed;
+        // DSH then performs the final effort validation at call time.
+        if (route.reasoningEffort) {
+          const effort = await checkPinnedEffort(route)
+          if (effort.status === 'invalid') {
+            return failure('INVALID_ARGUMENT', pinnedEffortConflictMessage(route, effort, 'save'))
+          }
         }
       }
       const result = await store.setRecord(parsedSession.value, parsedPatch.value, parsedRevision.value)
