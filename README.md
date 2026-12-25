@@ -1,5 +1,6 @@
 # My personal dsh plugins index
 
+- **ACP adapter** — Runs AI agents (OpenCode, Pi Managed ACP) from the DSH session UI.
 - **BTW** — Asks a side question in a read-only bubble without tool calls.
 - **Chat switcher** — Switches between chats with keyboard shortcuts and swipe gestures.
 - **Chrome AI search** — Uses Google AI Mode in a local Chrome profile for web search.

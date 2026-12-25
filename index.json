@@ -80,11 +80,11 @@
       "versions": [
         {
           "version": "1.16.9",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/chat-switcher"
           },
           "engines": {
@@ -118,11 +118,11 @@
       "versions": [
         {
           "version": "1.0.0-rc.2",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/codex-native"
           },
           "engines": {
@@ -155,11 +155,11 @@
       "versions": [
         {
           "version": "1.1.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/codex-overload-recovery"
           },
           "engines": {
@@ -194,11 +194,11 @@
       "versions": [
         {
           "version": "1.1.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/composer-dock-reserve"
           },
           "engines": {
@@ -231,11 +231,11 @@
       "versions": [
         {
           "version": "2.0.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/composer-placeholder"
           },
           "engines": {
@@ -269,11 +269,11 @@
       "versions": [
         {
           "version": "1.1.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/content-origin"
           },
           "engines": {
@@ -308,11 +308,11 @@
       "versions": [
         {
           "version": "1.1.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/draft-preservation"
           },
           "engines": {
@@ -346,11 +346,11 @@
       "versions": [
         {
           "version": "3.2.2",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/dsh-phone-secure"
           },
           "engines": {
@@ -384,11 +384,11 @@
       "versions": [
         {
           "version": "3.0.3",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/dsh-phone-settings"
           },
           "engines": {
@@ -418,11 +418,11 @@
       "versions": [
         {
           "version": "1.0.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/mcp-servers-admin"
           },
           "engines": {
@@ -456,11 +456,11 @@
       "versions": [
         {
           "version": "1.1.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/mcp-task-bridge"
           },
           "engines": {
@@ -495,11 +495,11 @@
       "versions": [
         {
           "version": "1.1.0",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/reasoning-depth"
           },
           "engines": {
@@ -532,11 +532,11 @@
       "versions": [
         {
           "version": "1.4.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/rightbar-window-fit"
           },
           "engines": {
@@ -569,11 +569,11 @@
       "versions": [
         {
           "version": "1.1.2",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/search-sessions-fulltext"
           },
           "engines": {
@@ -606,11 +606,11 @@
       "versions": [
         {
           "version": "1.0.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/session-dispatcher"
           },
           "engines": {
@@ -645,11 +645,11 @@
       "versions": [
         {
           "version": "1.1.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/session-log-project"
           },
           "engines": {
@@ -684,11 +684,11 @@
       "versions": [
         {
           "version": "1.7.2",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/sound-notifications"
           },
           "engines": {
@@ -722,11 +722,11 @@
       "versions": [
         {
           "version": "1.3.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/ssh-pageant-mcp"
           },
           "engines": {
@@ -761,11 +761,11 @@
       "versions": [
         {
           "version": "1.7.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/ui-zoom"
           },
           "engines": {
@@ -801,11 +801,11 @@
       "versions": [
         {
           "version": "1.4.2",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/voice-ext-inference"
           },
           "engines": {
@@ -839,11 +839,11 @@
       "versions": [
         {
           "version": "2.3.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/web-search-chrome-ai"
           },
           "engines": {
@@ -876,11 +876,11 @@
       "versions": [
         {
           "version": "1.2.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/workspace-colors"
           },
           "engines": {
@@ -913,11 +913,11 @@
       "versions": [
         {
           "version": "1.3.1",
-          "publishTimestamp": 1798146409,
+          "publishTimestamp": 1798160574,
           "source": {
             "type": "git",
             "url": "https://github.com/romastra/dsh-plugins",
-            "commit": "65387c29acf7a6cf36e12f6f5058d08bb6d00914",
+            "commit": "5a054aac855d7500d755fd2422bbfaeefbb45088",
             "path": "packages/workspace-default-mode"
           },
           "engines": {
@@ -956,6 +956,40 @@
           },
           "engines": {
             "dsh": ">=0.2.2-rc.1 <0.4.0-0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "@zaimokuza/dsh-acp-adapter",
+      "title": {
+        "en": "ACP adapter",
+        "ru": "Адаптер ACP"
+      },
+      "description": {
+        "en": "Use AI agents from the DSH session UI (OpenCode, Pi Managed ACP).",
+        "ru": "Запуск AI-агентов из интерфейса сессии DSH (OpenCode, Pi Managed ACP)."
+      },
+      "author": "zaimokuza-yoshiteru",
+      "repository": {
+        "url": "https://github.com/zaimokuza-yoshiteru/dsh-acp-adapter"
+      },
+      "metadata": {
+        "category": "models",
+        "labels": [
+          "upstream"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.3.0-rc.5.1",
+          "publishTimestamp": 1798022689,
+          "source": {
+            "type": "npm",
+            "registry": "https://registry.npmjs.org/"
+          },
+          "engines": {
+            "dsh": "0.3.0-rc.5"
           }
         }
       ]
