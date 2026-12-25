@@ -1461,6 +1461,7 @@ function emptyDispatcher() {
     selectedPresetId: '',
     subagentRoutes: { available: false, reason: null, routes: [] },
     subagentRouteCapable: false,
+    subagentEffortUnavailable: null,
     agentTeam: { available: false, enabled: false, reason: null },
     agentTeamWanted: false,
     agentTeamDirty: false,
@@ -1489,6 +1490,9 @@ function dispatcherFromSnapshot(snapshot, previous) {
     subagentRoutes: snapshot.subagentRoutes && typeof snapshot.subagentRoutes === 'object'
       ? snapshot.subagentRoutes : { available: false, reason: null, routes: [] },
     subagentRouteCapable: snapshot.subagentRouteCapable === true,
+    subagentEffortUnavailable: snapshot.subagentEffortUnavailable &&
+      typeof snapshot.subagentEffortUnavailable === 'object'
+      ? snapshot.subagentEffortUnavailable : null,
     agentTeam: snapshot.agentTeam && typeof snapshot.agentTeam === 'object'
       ? snapshot.agentTeam : { available: false, enabled: false, reason: null },
     agentTeamWanted: snapshot.agentTeam?.enabled === true,
@@ -3150,6 +3154,11 @@ function createPlugin(React) {
       ? routes
       : [...routes, route];
     const efforts = routeEfforts(route, state);
+    const pinnedEffort = typeof route?.reasoningEffort === 'string' ? route.reasoningEffort : '';
+    const pinnedEffortMissing = pinnedEffort !== '' && !efforts.some(item => item.id === pinnedEffort);
+    // Keep a pinned effort visible even when the current catalog no longer
+    // lists it, so the dispatcher can show the pin and let the user clear/change it.
+    const effortOptions = pinnedEffortMissing ? [...efforts, { id: pinnedEffort, name: pinnedEffort }] : efforts;
     const preset = d.presets.find(item => item && item.id === d.selectedPresetId);
     const routeDisabled = !d.subagentRoutes?.available || d.subagentRouteCapable !== true;
     const teamDisabled = d.agentTeam?.available !== true;
@@ -3269,7 +3278,7 @@ function createPlugin(React) {
         },
         h('option', { value: '' }, t('subagentInherit')),
         routeOptions.map(item => h('option', { key: routeKey(item), value: routeKey(item) }, routeLabel(item, state)))),
-        efforts.length > 0 ? h('select', {
+        effortOptions.length > 0 ? h('select', {
           className: 'sd-select',
           style: { flex: '0 1 160px' },
           'aria-label': t('subagentReasoning'),
@@ -3278,9 +3287,11 @@ function createPlugin(React) {
           onChange: event => actions.setSubagentRoute(route?.provider ?? '', route?.model ?? '', event.target.value),
         },
         h('option', { value: '' }, t('adapterDefault')),
-        efforts.map(effort => h('option', { key: effort.id, value: effort.id }, effort.name || effort.id))) : null),
+        effortOptions.map(effort => h('option', { key: effort.id, value: effort.id }, effort.name || effort.id))) : null),
       routeDisabled ? h('p', { className: 'sd-hint' },
         d.subagentRoutes?.reason || (!d.subagentRouteCapable ? t('subagentCapabilityUnavailable') : t('subagentUnavailable'))) : null,
+      d.subagentEffortUnavailable ? h('p', { className: 'sd-warning', role: 'alert' },
+        d.subagentEffortUnavailable.message) : null,
       h('label', { className: 'sd-check' },
         h('input', {
           type: 'checkbox',

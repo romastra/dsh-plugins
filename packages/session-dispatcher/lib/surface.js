@@ -10,6 +10,12 @@
 // offer provider/model/reasoning_effort and whose execute injects the pinned
 // route after re-validating it against the live model-selection service.
 
+import {
+  isPinnedEffortRejection,
+  pinnedEffortConflictMessage,
+  runtimePinnedEffortErrorMessage,
+} from './route-catalog.js'
+
 const CORDIS_ORIGINAL = Symbol.for('cordis.original')
 const SURFACE = Symbol.for('session-dispatcher.toolSurface')
 const PRIOR_SURFACE = Symbol.for('dsh-orchestrator.toolSurface')
@@ -182,6 +188,7 @@ function nameOf(definition) {
  * @param {() => object} [options.getSubagentModelSelection] Live model-selection service getter.
  * @param {object} [options.subagentModelSelection] Model-selection service (or bare routes value).
  * @param {unknown} [options.allowedRoutes] Bare allowed-routes value or getter.
+ * @param {(route: object) => Promise<object>} [options.getEffortStatus] Live reasoning-effort metadata check for a pinned route.
  * @param {object} [options.ctx] Host context used to resolve the model-selection service.
  * @returns {{ dispose: () => void, catalog: (scope: object) => object[], guardFor: (agent: object) => Function }}
  */
@@ -194,9 +201,27 @@ export function installSurface(options = {}) {
     getSubagentModelSelection,
     subagentModelSelection,
     allowedRoutes: allowedRoutesOption,
+    getEffortStatus,
     ctx,
   } = options
   const { rootOf, recordOf } = createResolvers(getRecord, isRootFn)
+
+  const effortStatusFor = async (route) => {
+    const unknown = {
+      status: 'unknown',
+      pinnedEffort: route?.reasoningEffort ?? '',
+      available: [],
+      reason: 'reasoning-effort metadata is unavailable',
+    }
+    if (typeof getEffortStatus !== 'function') return unknown
+    try {
+      const result = await getEffortStatus(route)
+      if (result !== null && typeof result === 'object' && typeof result.status === 'string') return result
+      return unknown
+    } catch (error) {
+      return { ...unknown, reason: `reasoning metadata could not be read: ${errorMessage(error)}` }
+    }
+  }
 
   const resolveSelectionService = () => {
     if (typeof getSubagentModelSelection === 'function') {
@@ -267,6 +292,15 @@ export function installSurface(options = {}) {
           if (!routeIsAllowed(pinned, authorization.routes)) {
             throw new Error(`session-dispatcher: subagent route ${routeLabel} is not currently authorized`)
           }
+          // Never rewrite or drop a pinned effort here. Only a non-empty,
+          // currently advertised effort list that excludes the pin blocks
+          // early; missing/stale metadata passes through to DSH and a runtime
+          // UNSUPPORTED_REASONING_EFFORT is translated below into an actionable
+          // dispatcher-setting message.
+          if (pinned.reasoningEffort) {
+            const effort = await effortStatusFor(pinned)
+            if (effort.status === 'invalid') throw new Error(pinnedEffortConflictMessage(pinned, effort, 'use'))
+          }
           const callArgs = args ?? {}
           const check = (key, expected) => {
             if (callArgs[key] !== undefined && String(callArgs[key] ?? '').trim() !== expected) {
@@ -286,7 +320,15 @@ export function installSurface(options = {}) {
             model: pinned.model,
             ...(pinned.reasoningEffort ? { reasoning_effort: pinned.reasoningEffort } : {}),
           }
-          return originalExecute.call(definition, merged, exec)
+          try {
+            return await originalExecute.call(definition, merged, exec)
+          } catch (error) {
+            if (pinned.reasoningEffort && isPinnedEffortRejection(error)) {
+              const effort = await effortStatusFor(pinned)
+              throw new Error(runtimePinnedEffortErrorMessage(pinned, effort))
+            }
+            throw error
+          }
         },
         enumerable: true,
         configurable: true,
