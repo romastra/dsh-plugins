@@ -15,6 +15,7 @@ import {
   pinnedEffortConflictMessage,
   runtimePinnedEffortErrorMessage,
 } from './route-catalog.js'
+import { augmentRunCodeBatchResult, augmentRunCodeError } from './ptc-diagnostics.js'
 
 const CORDIS_ORIGINAL = Symbol.for('cordis.original')
 const SURFACE = Symbol.for('session-dispatcher.toolSurface')
@@ -338,6 +339,35 @@ export function installSurface(options = {}) {
     return Object.defineProperties(Object.create(Object.getPrototypeOf(definition)), descriptors)
   }
 
+  // Wrap run_code so a TypeScript-stripping syntax error carries the line,
+  // code frame and caret that DSH rc.5 drops from the tool result. The clone
+  // delegates to the original execute unchanged; only the thrown diagnostic is
+  // augmented, and only for parser errors (runtime errors pass through).
+  const runCodeProjections = new WeakMap()
+  const projectRunCode = (definition) => {
+    const cached = runCodeProjections.get(definition)
+    if (cached !== undefined) return cached
+    const originalExecute = definition.execute
+    const descriptors = Object.getOwnPropertyDescriptors(definition)
+    if (typeof originalExecute === 'function') {
+      descriptors.execute = {
+        value: async (args, exec) => {
+          try {
+            return await originalExecute.call(definition, args, exec)
+          } catch (error) {
+            throw augmentRunCodeError(error, args)
+          }
+        },
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      }
+    }
+    const clone = Object.defineProperties(Object.create(Object.getPrototypeOf(definition)), descriptors)
+    runCodeProjections.set(definition, clone)
+    return clone
+  }
+
   // Stable projections: one clone per definition + mask/route key, so the host's
   // declaration reference checks keep holding while a record is unchanged.
   const projections = new WeakMap()
@@ -353,13 +383,24 @@ export function installSurface(options = {}) {
   const filterList = (scope, list) => {
     if (!Array.isArray(list)) return list
     if (scope === undefined || scope === null) return list
-    if (!rootOf(scope)) return list
-    const record = recordOf(scope)
-    if (record === null || record === undefined) return list
+    // run_code diagnostics benefit every scoped agent (roots and delegated
+    // children) and do not filter or mask any tool.
     let visible = list
+    for (let i = 0; i < visible.length; i += 1) {
+      const definition = visible[i]
+      if (nameOf(definition) !== 'run_code') continue
+      const projected = projectRunCode(definition)
+      if (projected !== definition) {
+        if (visible === list) visible = list.slice()
+        visible[i] = projected
+      }
+    }
+    if (!rootOf(scope)) return visible
+    const record = recordOf(scope)
+    if (record === null || record === undefined) return visible
     if (record.toolsMask?.enabled === true) {
       const allowed = new Set(Array.isArray(record.toolsMask.allowed) ? record.toolsMask.allowed : [])
-      visible = list.filter((definition) => {
+      visible = visible.filter((definition) => {
         const name = nameOf(definition)
         return name === '' || name === 'run_code' || allowed.has(name)
       })
@@ -397,9 +438,58 @@ export function installSurface(options = {}) {
 
   const priorUnfiltered = target[PRIOR_SURFACE]?.unfiltered
   const unfiltered = (scope) => original.call(source, scope)
+  const originalTargetGetAll = typeof target.getAll === 'function' ? target.getAll : undefined
 
   let disposed = false
   const restore = []
+  // PTC root entries (e.g. run_code) are resolved with exact identity from
+  // ToolStep.declarations, so a clone would fail `declares()`. Patch the
+  // entry's execute method in place instead; its identity and schema stay
+  // unchanged, and the original descriptor is restored on dispose. This makes
+  // the augmented error materialize in the pipeline BEFORE tool/result is
+  // committed to the session, so both the durable log and the next model step
+  // receive the line/caret diagnostic.
+  const patchedRunCodeEntries = new WeakSet()
+  const restoreRunCodeEntries = []
+  const patchRunCodeEntry = (entry) => {
+    if (entry === null || typeof entry !== 'object' || typeof entry.execute !== 'function' ||
+        patchedRunCodeEntries.has(entry)) return
+    const originalEntryExecute = entry.execute
+    const descriptor = Object.getOwnPropertyDescriptor(entry, 'execute')
+    const wrapped = async (args, exec) => {
+      try {
+        return await originalEntryExecute.call(entry, args, exec)
+      } catch (error) {
+        throw augmentRunCodeError(error, args)
+      }
+    }
+    try {
+      Object.defineProperty(entry, 'execute', {
+        value: wrapped,
+        configurable: descriptor?.configurable ?? true,
+        enumerable: descriptor?.enumerable ?? true,
+        writable: descriptor?.writable ?? true,
+      })
+    } catch {
+      return
+    }
+    patchedRunCodeEntries.add(entry)
+    restoreRunCodeEntries.push(() => {
+      try {
+        if (Object.getOwnPropertyDescriptor(entry, 'execute')?.value !== wrapped) return
+        if (descriptor === undefined) delete entry.execute
+        else Object.defineProperty(entry, 'execute', descriptor)
+      } catch { /* best effort */ }
+    })
+  }
+  const patchRunCodeEntries = (entries) => {
+    if (Array.isArray(entries)) {
+      for (const entry of entries) {
+        if (nameOf(entry) === 'run_code') patchRunCodeEntry(entry)
+      }
+    }
+    return entries
+  }
   const wrap = (owner, key, method) => {
     const descriptor = Object.getOwnPropertyDescriptor(owner, key)
     Object.defineProperty(owner, key, {
@@ -420,6 +510,7 @@ export function installSurface(options = {}) {
     disposed = true
     try {
       for (const undo of restore.reverse()) undo()
+      for (const undo of restoreRunCodeEntries.reverse()) undo()
     } finally {
       if (target[SURFACE]?.dispose === dispose) delete target[SURFACE]
     }
@@ -465,6 +556,35 @@ export function installSurface(options = {}) {
         const tool = lookup.call(this ?? owner, name, scope)
         if (disposed || scope === undefined || scope === null || !tool) return tool
         return filterList(scope, [tool])[0]
+      })
+    }
+    // Real rc.5 ToolsService paths: a PTC root resolves top-level `run_code`
+    // from its own entry, not from registrations.getAll/get, so the definition
+    // clone above never runs. Patch the root entry in place when getAll returns
+    // it (tool declaration time), and again before execute as a safety net.
+    if (originalTargetGetAll !== undefined) {
+      wrap(target, 'getAll', function (scope, ...args) {
+        const list = originalTargetGetAll.call(this ?? target, scope, ...args)
+        if (disposed) return list
+        return patchRunCodeEntries(list)
+      })
+    }
+    if (typeof target.execute === 'function') {
+      const executeBatch = target.execute
+      wrap(target, 'execute', function (input, ...args) {
+        const receiver = this ?? target
+        if (originalTargetGetAll !== undefined) {
+          try { patchRunCodeEntries(originalTargetGetAll.call(receiver, input?.agent)) } catch { /* original execute reports root errors */ }
+        }
+        const outcome = executeBatch.call(receiver, input, ...args)
+        // Safety net for callers that reach a root not listed by target.getAll:
+        // the returned ToolBatchResult is still augmented, while the in-place
+        // entry patch above normally already updated the committed tool/result.
+        const augment = (batch) => (disposed ? batch : augmentRunCodeBatchResult(batch, input))
+        if (outcome !== null && typeof outcome === 'object' && typeof outcome.then === 'function') {
+          return outcome.then(augment)
+        }
+        return augment(outcome)
       })
     }
     target[SURFACE] = { dispose, catalog, unfiltered }

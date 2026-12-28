@@ -44,6 +44,8 @@ const GUIDANCE_TEXT =
   'If session-dispatcher has pinned this session\'s subagent route, call `subagent` without `provider`, `model`, or `reasoning_effort`; the pinned route is applied automatically and conflicting fields are rejected. ' +
   'Change a pinned route or effort only through the session-dispatcher UI/API (the dispatch button), never by editing storage or JSON files by hand. ' +
   'If you get `UNSUPPORTED_REASONING_EFFORT` or `ACP_CONFIG_UNSUPPORTED`, do not retry blindly and do not silently switch to another model or effort: fix the pinned effort/setting through the dispatcher or report the exact error to the user. ' +
+  'When a `run_code` program passes a long prompt or script, never place unescaped backticks (`) or `${...}` inside a template literal: escape ` as \\` and `${` as `\\${`, or build the text from an array of single-quoted lines joined with newlines, or read it from a file (String.raw still terminates at an unescaped backtick). ' +
+  'If `run_code` fails with `Expected a semicolon`, that is a syntax error in your own run_code program (most often an unescaped backtick in a template literal), not a failure of the subagent or tool: fix the escaping and retry. ' +
   'Use `send_message` to continue an existing subagent that already has suitable context instead of creating duplicates; verify subagent results before relying on them, and when only waiting for subagents to finish remains, end your turn instead of polling.'
 const PROMPT_SECTION_NAME = 'session-dispatcher:orchestration'
 const WEB_SEARCH_PROMPT_NAME = 'session-dispatcher:web-search'
