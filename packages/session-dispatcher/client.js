@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
 
 const PACKAGE_NAME = '@local/session-dispatcher'
 const REMOTE_NAMESPACE = 'sessionDispatcher'
-const REMOTE_INJECT = `remote.${REMOTE_NAMESPACE}`
+const REMOTE_INJECT = `remote:${REMOTE_NAMESPACE}`
 const DOMAIN_NAME = 'session_dispatcher'
 const SESSION_TABLE = 'sessions'
 const PRESET_TABLE = 'presets'
@@ -3998,7 +3998,7 @@ function createPlugin(React) {
 
   return {
     inject: [
-      'slots', 'sessions', 'locale', 'remote', 'remote.agentPresets', 'remote.permissionPresets',
+      'slots', 'sessions', 'locale', 'remote', 'remote:agentPresets', 'remote:permissionPresets',
       'uiSession', 'conversation', 'workspaces', 'uiWorkspace', 'connection',
     ],
     apply,

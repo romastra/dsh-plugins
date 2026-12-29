@@ -1328,7 +1328,7 @@ export function createPlugin(React) {
 
   return {
     inject: [
-      'slots', 'sessions', 'locale', 'remote', 'remote.agentPresets', 'remote.permissionPresets',
+      'slots', 'sessions', 'locale', 'remote', 'remote:agentPresets', 'remote:permissionPresets',
       'uiSession', 'conversation', 'workspaces', 'uiWorkspace', 'connection',
     ],
     apply,

@@ -1,6 +1,6 @@
 # Session dispatcher
 
-Локальный плагин для DSH `0.3.0-rc.1` … `0.3.0-rc.4` (диапазон `engines.dsh`: `>=0.3.0-rc.1 <0.4.0`): настройка нового чата и диспетчер для отдельного корневого чата.
+Локальный плагин для DSH `0.4.0-rc.1` … `0.4.x` (диапазон `engines.dsh`: `>=0.4.0-rc.1 <0.5.0-0`): настройка нового чата и диспетчер для отдельного корневого чата.
 
 ## Что делает
 
@@ -27,16 +27,15 @@
 
 ## Ограничения
 
-- Требуется DSH `0.3.x` в диапазоне `>=0.3.0-rc.1 <0.4.0` (совместимо с `0.3.0-rc.1` и `0.3.0-rc.4`); используются внутренние точки DSH (scoped-реестр инструментов, Typert Remote, `subagentModelSelection`, `agentTeams`). При обновлении DSH адаптеры нужно перепроверить.
+- Требуется DSH `0.4.x` в диапазоне `>=0.4.0-rc.1 <0.5.0-0` (проверено на `0.4.0-rc.2`); используются внутренние точки DSH (scoped-реестр инструментов, Typert Remote, `subagentModelSelection`, `agentTeams`). При обновлении DSH адаптеры нужно перепроверить.
 - Выбор модели субагента доступен только если в DSH включён `subagent-model-selection-settings` и нужный маршрут входит в `allowedModels`. Разрешение на закреплённый маршрут проверяется только по этому allowlist; `llm.listModels()` не используется для live-блокировки, потому что для ACP-провайдеров это кэш probe-сессии в временном cwd (у OpenCode каталог провайдеров зависит от workspace и может временно отдавать fallback `opencode/*`). Реальную доступность модели проверяет рантайм при запуске субагента; подмены маршрутов нет.
 - Плагин не управляет worktrees, изоляцией, write leases и batch-пайплайнами и не создаёт собственных инструментов делегирования.
 
-## DSH 0.3.0-rc.4
+## DSH 0.4.0-rc.2
 
 Версия плагина `1.0.1`.
 
-- `engines.dsh` расширен с точного `0.3.0-rc.1` до диапазона `>=0.3.0-rc.1 <0.4.0`, чтобы проходить проверку совместимости и DSH 0.3.0-rc.1, и DSH 0.3.0-rc.4 (`semver.satisfies(..., { includePrerelease: true })`).
-- Версия пакета и внутренние version-константы синхронизированы: `version` в `package.json`, `VERSION` контроллера и `CLIENT_VERSION` клиента — `1.0.1`. Read-only Inspect status (`Inspect status` / `new-chat-settings: inspect status`) возвращает `clientVersion: "1.0.1"`; версия контроллера попадает в его диагностическое состояние.
-- Клиент пересобран штатным `node build.mjs` (артефакт `client.js`, id модуля `@local/session-dispatcher` не изменился).
-- Код Host/Client не менялся: используемые контракты (`ctx.tools.guard`, `registrations.getAll`, `subagentModelSelection`, `agentTeams`, слоты `shell.overlay` и `conversation.input.left`, а также client-inject пакеты) присутствуют в 0.3.0-rc.4. Изменения rc.2–rc.4 (CUA, `chat`-пресет с `tool-registry-native.allow`, `user-questions` deadline) API плагина не затрагивают; известное UX-расхождение в Chat-пресете (маска показывает сырой каталог `registrations.getAll`, часть которого скрыта `allow`-фильтром корня) остаётся прежним.
-- Тесты (`node --test test/*.test.mjs`) обновлены под новую версию и `engines.dsh`; покрытие логики не сокращалось. Живой Desktop и профиль `%USERPROFILE%\.dsh` при подготовке не изменялись.
+- `engines.dsh` обновлён до `>=0.4.0-rc.1 <0.5.0-0`; плагин проверен на DSH `0.4.0-rc.2`.
+- Клиентский `inject` обновлён под ремоут-имена DSH 0.4 (`remote:agentPresets`, `remote:permissionPresets`); `client.js` пересобран штатным `node build.mjs`.
+- В DSH 0.4 появился отдельный `progress-updates` prompt. Для субагентов, работающих через ACP/DeepSeek Flash, в профиле используется отдельный `ptc-subagent` preset (без `progress-updates`), а `tool-subagent` в `preset-ptc` по умолчанию направляет туда дочерние сессии; см. `PLUGINS.md` индекс-репозитория.
+- Тесты (`node --test test/*.test.mjs`): 179/179 pass (после восстановления PTC-диагностики и effort-guard).
