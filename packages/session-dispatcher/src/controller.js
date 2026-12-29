@@ -84,6 +84,7 @@ function emptyDispatcher() {
     selectedPresetId: '',
     subagentRoutes: { available: false, reason: null, routes: [] },
     subagentRouteCapable: false,
+    subagentEffortUnavailable: null,
     agentTeam: { available: false, enabled: false, reason: null },
     agentTeamWanted: false,
     agentTeamDirty: false,
@@ -112,6 +113,9 @@ function dispatcherFromSnapshot(snapshot, previous) {
     subagentRoutes: snapshot.subagentRoutes && typeof snapshot.subagentRoutes === 'object'
       ? snapshot.subagentRoutes : { available: false, reason: null, routes: [] },
     subagentRouteCapable: snapshot.subagentRouteCapable === true,
+    subagentEffortUnavailable: snapshot.subagentEffortUnavailable &&
+      typeof snapshot.subagentEffortUnavailable === 'object'
+      ? snapshot.subagentEffortUnavailable : null,
     agentTeam: snapshot.agentTeam && typeof snapshot.agentTeam === 'object'
       ? snapshot.agentTeam : { available: false, enabled: false, reason: null },
     agentTeamWanted: snapshot.agentTeam?.enabled === true,
