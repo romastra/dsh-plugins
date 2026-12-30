@@ -197,6 +197,7 @@ export function apply(ctx, config) {
         return live.available ? live.routes : undefined
       },
       getEffortStatus: checkPinnedEffort,
+      getTimeline: () => optionalService(ctx, 'timeline'),
     })
     remember(() => surface.dispose())
   } catch (error) {
