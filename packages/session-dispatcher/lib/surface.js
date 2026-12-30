@@ -16,6 +16,11 @@ import {
   runtimePinnedEffortErrorMessage,
 } from './route-catalog.js'
 import { augmentRunCodeBatchResult, augmentRunCodeError } from './ptc-diagnostics.js'
+import {
+  appendTimelineReference,
+  hasTimelineReference,
+  resolveActiveTimeline,
+} from './timeline.js'
 
 const CORDIS_ORIGINAL = Symbol.for('cordis.original')
 const SURFACE = Symbol.for('session-dispatcher.toolSurface')
@@ -190,7 +195,9 @@ function nameOf(definition) {
  * @param {object} [options.subagentModelSelection] Model-selection service (or bare routes value).
  * @param {unknown} [options.allowedRoutes] Bare allowed-routes value or getter.
  * @param {(route: object) => Promise<object>} [options.getEffortStatus] Live reasoning-effort metadata check for a pinned route.
- * @param {object} [options.ctx] Host context used to resolve the model-selection service.
+ * @param {() => object | undefined} [options.getTimeline] Live Timeline service getter (`stateOf(session)` reader).
+ * @param {object} [options.timeline] Timeline service (or fake) when not resolved live.
+ * @param {object} [options.ctx] Host context used to resolve the model-selection and Timeline services.
  * @returns {{ dispose: () => void, catalog: (scope: object) => object[], guardFor: (agent: object) => Function }}
  */
 export function installSurface(options = {}) {
@@ -203,6 +210,8 @@ export function installSurface(options = {}) {
     subagentModelSelection,
     allowedRoutes: allowedRoutesOption,
     getEffortStatus,
+    getTimeline,
+    timeline: timelineOption,
     ctx,
   } = options
   const { rootOf, recordOf } = createResolvers(getRecord, isRootFn)
@@ -259,72 +268,110 @@ export function installSurface(options = {}) {
     return normalizeAllowedRoutes(raw)
   }
 
-  const projectSubagent = (definition, route) => {
-    const pinned = {
-      provider: route.provider,
-      model: route.model,
-      ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
+  const timelineConfigured = typeof getTimeline === 'function' || timelineOption !== undefined ||
+    (ctx !== undefined && ctx !== null)
+
+  const resolveTimelineService = () => {
+    if (typeof getTimeline === 'function') {
+      try { return getTimeline() } catch { return undefined }
     }
+    if (timelineOption !== undefined) return timelineOption
+    if (ctx !== undefined && ctx !== null) {
+      try { return ctx.get?.('timeline') ?? ctx.timeline } catch { return undefined }
+    }
+    return undefined
+  }
+
+  // Apply Timeline delegation context to the outgoing subagent args. An
+  // explicit manager-supplied reference is preserved untouched; an active tree
+  // with unreadable/incomplete state blocks the call before any launch.
+  const augmentTimelinePrompt = (callArgs, exec) => {
+    if (!timelineConfigured) return callArgs
+    const prompt = callArgs?.prompt
+    if (typeof prompt !== 'string' || hasTimelineReference(prompt)) return callArgs
+    const service = resolveTimelineService()
+    if (service === undefined || service === null) return callArgs
+    const session = exec?.agent?.session ?? exec?.session
+    const resolution = resolveActiveTimeline(service, session)
+    if (resolution.status === 'inactive') return callArgs
+    if (resolution.status === 'blocked') throw new Error(resolution.message)
+    return { ...callArgs, prompt: appendTimelineReference(prompt, resolution.line) }
+  }
+
+  const projectSubagent = (definition, route) => {
+    const pinned = route === null || route === undefined
+      ? null
+      : {
+          provider: route.provider,
+          model: route.model,
+          ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}),
+        }
     const originalExecute = definition.execute
     const descriptors = Object.getOwnPropertyDescriptors(definition)
-    const parameters = Object.hasOwn(descriptors, 'parameters') || 'parameters' in definition
-      ? stripRouteSchema(definition.parameters)
-      : undefined
-    if (parameters !== undefined && parameters !== definition.parameters) {
-      descriptors.parameters = { value: parameters, enumerable: true, configurable: true }
-    }
-    for (const key of ['inputSchema', 'schema']) {
-      const value = definition[key]
-      if (value !== null && typeof value === 'object' && isPlainObject(value.properties)) {
-        const stripped = stripRouteSchema(value)
-        if (stripped !== value) descriptors[key] = { value: stripped, enumerable: true, configurable: true }
+    if (pinned !== null) {
+      const parameters = Object.hasOwn(descriptors, 'parameters') || 'parameters' in definition
+        ? stripRouteSchema(definition.parameters)
+        : undefined
+      if (parameters !== undefined && parameters !== definition.parameters) {
+        descriptors.parameters = { value: parameters, enumerable: true, configurable: true }
+      }
+      for (const key of ['inputSchema', 'schema']) {
+        const value = definition[key]
+        if (value !== null && typeof value === 'object' && isPlainObject(value.properties)) {
+          const stripped = stripRouteSchema(value)
+          if (stripped !== value) descriptors[key] = { value: stripped, enumerable: true, configurable: true }
+        }
       }
     }
     if (typeof originalExecute === 'function') {
       descriptors.execute = {
         value: async (args, exec) => {
-          const routeLabel = `${pinned.provider}/${pinned.model}`
-          const authorization = await authorizeRoute(pinned)
-          if (!authorization.available) {
-            throw new Error(
-              `session-dispatcher: subagent route ${routeLabel} is not currently authorized: ` +
-              `${authorization.reason ?? 'subagent model selection is unavailable'}`)
-          }
-          if (!routeIsAllowed(pinned, authorization.routes)) {
-            throw new Error(`session-dispatcher: subagent route ${routeLabel} is not currently authorized`)
-          }
-          // Never rewrite or drop a pinned effort here. Only a non-empty,
-          // currently advertised effort list that excludes the pin blocks
-          // early; missing/stale metadata passes through to DSH and a runtime
-          // UNSUPPORTED_REASONING_EFFORT is translated below into an actionable
-          // dispatcher-setting message.
-          if (pinned.reasoningEffort) {
-            const effort = await effortStatusFor(pinned)
-            if (effort.status === 'invalid') throw new Error(pinnedEffortConflictMessage(pinned, effort, 'use'))
-          }
           const callArgs = args ?? {}
-          const check = (key, expected) => {
-            if (callArgs[key] !== undefined && String(callArgs[key] ?? '').trim() !== expected) {
+          let merged = callArgs
+          if (pinned !== null) {
+            const routeLabel = `${pinned.provider}/${pinned.model}`
+            const authorization = await authorizeRoute(pinned)
+            if (!authorization.available) {
               throw new Error(
-                `session-dispatcher: subagent route is pinned to ${routeLabel}; ` +
-                `conflicting ${key} "${String(callArgs[key])}" was rejected`)
+                `session-dispatcher: subagent route ${routeLabel} is not currently authorized: ` +
+                `${authorization.reason ?? 'subagent model selection is unavailable'}`)
+            }
+            if (!routeIsAllowed(pinned, authorization.routes)) {
+              throw new Error(`session-dispatcher: subagent route ${routeLabel} is not currently authorized`)
+            }
+            // Never rewrite or drop a pinned effort here. Only a non-empty,
+            // currently advertised effort list that excludes the pin blocks
+            // early; missing/stale metadata passes through to DSH and a runtime
+            // UNSUPPORTED_REASONING_EFFORT is translated below into an actionable
+            // dispatcher-setting message.
+            if (pinned.reasoningEffort) {
+              const effort = await effortStatusFor(pinned)
+              if (effort.status === 'invalid') throw new Error(pinnedEffortConflictMessage(pinned, effort, 'use'))
+            }
+            const check = (key, expected) => {
+              if (callArgs[key] !== undefined && String(callArgs[key] ?? '').trim() !== expected) {
+                throw new Error(
+                  `session-dispatcher: subagent route is pinned to ${routeLabel}; ` +
+                  `conflicting ${key} "${String(callArgs[key])}" was rejected`)
+              }
+            }
+            check('provider', pinned.provider)
+            check('model', pinned.model)
+            const pinnedEffort = pinned.reasoningEffort ?? ''
+            check('reasoning_effort', pinnedEffort)
+            check('reasoningEffort', pinnedEffort)
+            merged = {
+              ...callArgs,
+              provider: pinned.provider,
+              model: pinned.model,
+              ...(pinned.reasoningEffort ? { reasoning_effort: pinned.reasoningEffort } : {}),
             }
           }
-          check('provider', pinned.provider)
-          check('model', pinned.model)
-          const pinnedEffort = pinned.reasoningEffort ?? ''
-          check('reasoning_effort', pinnedEffort)
-          check('reasoningEffort', pinnedEffort)
-          const merged = {
-            ...callArgs,
-            provider: pinned.provider,
-            model: pinned.model,
-            ...(pinned.reasoningEffort ? { reasoning_effort: pinned.reasoningEffort } : {}),
-          }
+          merged = augmentTimelinePrompt(merged, exec)
           try {
             return await originalExecute.call(definition, merged, exec)
           } catch (error) {
-            if (pinned.reasoningEffort && isPinnedEffortRejection(error)) {
+            if (pinned?.reasoningEffort && isPinnedEffortRejection(error)) {
               const effort = await effortStatusFor(pinned)
               throw new Error(runtimePinnedEffortErrorMessage(pinned, effort))
             }
@@ -372,11 +419,14 @@ export function installSurface(options = {}) {
   // declaration reference checks keep holding while a record is unchanged.
   const projections = new WeakMap()
   const projectCached = (definition, route, maskKey = '') => {
-    const key = `${maskKey}|${route.provider}/${route.model}/${route.reasoningEffort ?? ''}`
+    const routeKey = route === null || route === undefined
+      ? 'route:none'
+      : `${route.provider}/${route.model}/${route.reasoningEffort ?? ''}`
+    const key = `${maskKey}|${routeKey}`
     let byKey = projections.get(definition)
     if (byKey === undefined) projections.set(definition, byKey = new Map())
     let tool = byKey.get(key)
-    if (tool === undefined) byKey.set(key, tool = projectSubagent(definition, route))
+    if (tool === undefined) byKey.set(key, tool = projectSubagent(definition, route ?? null))
     return tool
   }
 
@@ -397,23 +447,24 @@ export function installSurface(options = {}) {
     }
     if (!rootOf(scope)) return visible
     const record = recordOf(scope)
-    if (record === null || record === undefined) return visible
-    if (record.toolsMask?.enabled === true) {
+    if (record?.toolsMask?.enabled === true) {
       const allowed = new Set(Array.isArray(record.toolsMask.allowed) ? record.toolsMask.allowed : [])
       visible = visible.filter((definition) => {
         const name = nameOf(definition)
         return name === '' || name === 'run_code' || allowed.has(name)
       })
     }
-    if (record.subagent !== null && record.subagent !== undefined) {
-      const route = record.subagent
-      if (typeof route.provider === 'string' && route.provider !== '' &&
-          typeof route.model === 'string' && route.model !== '') {
-        const allowed = Array.isArray(record.toolsMask?.allowed) ? record.toolsMask.allowed : []
-        const maskKey = record.toolsMask?.enabled === true ? `mask:${allowed.join('\0')}` : 'mask:off'
-        visible = visible.map((definition) =>
-          nameOf(definition) === 'subagent' ? projectCached(definition, route, maskKey) : definition)
-      }
+    const pinnedRoute = record?.subagent
+    const route = pinnedRoute !== null && pinnedRoute !== undefined &&
+      typeof pinnedRoute.provider === 'string' && pinnedRoute.provider !== '' &&
+      typeof pinnedRoute.model === 'string' && pinnedRoute.model !== ''
+      ? pinnedRoute
+      : null
+    if (route !== null || timelineConfigured) {
+      const allowed = Array.isArray(record?.toolsMask?.allowed) ? record.toolsMask.allowed : []
+      const maskKey = record?.toolsMask?.enabled === true ? `mask:${allowed.join('\0')}` : 'mask:off'
+      visible = visible.map((definition) =>
+        nameOf(definition) === 'subagent' ? projectCached(definition, route, maskKey) : definition)
     }
     return visible
   }

@@ -25,6 +25,24 @@ Use these paths relative to the machine's DSH workspace and `$DSH_HOME`.
 - **Never** edit a profile `node_modules` copy of this plugin as the source:
   the profile link already points at the working source.
 
+### Timeline delegation context
+
+When Timeline is active for a root session, `session-dispatcher` reads the
+live `timeline.stateOf(session)` service and automatically adds the manager's
+active tree reference to a `subagent` prompt if the prompt does not already
+contain an explicit `Timeline: tree=...; tasks=...` line. The added line lists
+the tree's non-retired task IDs and reminds the worker that `timeline_*` tools
+are manager-only, so it should report progress, blockers, and results to its
+parent through normal agent messages or `send_message`.
+
+The auto-added reference is intentionally limited to the `subagent` tool on
+root agents. Workers still do not receive Timeline planning tools; the
+Timeline plugin denies those tools by design for sessions with
+`origin: "subagent"`. If Timeline is active but its state is unreadable or
+incomplete, the wrapper blocks the call before launching a worker and returns
+the exact `Timeline: tree=...; tasks=...` line to add. With no active tree the
+prompt is left untouched.
+
 ## `@zaimokuza/dsh-acp-adapter`
 
 - **Package origin:** upstream npm `@zaimokuza/dsh-acp-adapter`; the profile
