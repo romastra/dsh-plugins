@@ -37,14 +37,14 @@ const CSS = `
 .sd-tool-missing{opacity:.65}
 .sd-message{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .sd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.sd-dock{container-type:inline-size;width:min(100%,max-content);max-width:100%;min-width:0;flex:0 1 auto;display:inline-flex;align-items:center}
-.sd-dock-btn{box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;height:28px;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;cursor:pointer;white-space:nowrap;appearance:none;-webkit-appearance:none;box-shadow:none}
+.sd-dock{display:inline-flex;align-items:center;flex:0 1 auto;min-width:30px;max-width:100%}
+.sd-dock-btn{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 1 auto;min-width:30px;max-width:100%;height:28px;padding:0 8px;border:0;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;cursor:pointer;white-space:nowrap;appearance:none;-webkit-appearance:none;box-shadow:none}
 .sd-dock-btn:hover,.sd-dock-btn[aria-expanded='true']{background:var(--dsw-alias-interactive-bg-hover)}
 .sd-dock-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .sd-dock-glyph{flex:none;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center}
-.sd-dock-glyph svg{width:14px;height:14px}
+.sd-dock-glyph svg{display:block;width:14px;height:14px}
 .sd-dock-label{min-width:0;overflow:hidden;text-overflow:ellipsis}
-@container (max-width: 76px){.sd-dock-label{display:none}}
+@container (max-width: 460px){.sd-dock-label{display:none}}
 .ncs-head{padding:20px 24px 12px}
 .ncs-title{margin:0;font-size:18px;line-height:26px;font-weight:600}
 .ncs-subtitle{margin:6px 0 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
