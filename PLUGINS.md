@@ -49,32 +49,44 @@ prompt is left untouched.
   currently installs `0.4.0-rc.2.1`, which declares
   `engines.dsh: "0.4.0-rc.2"`.
 - **Canonical local patch worktree:** `<workspace>/opencode-orchestrator/
-  dsh-acp-adapter-04-live-catalog` on branch
-  `fix/live-catalog-0.4.0-rc.2.1`.
-  Commit `e4f57c4a` is the port of the observed live workspace model catalog
-  (`observeLiveCatalog` / `observedCatalogs`) on top of upstream tag
-  `v0.4.0-rc.2.1` (`1839dfe0`). It preserves the new 0.4
-  `ModelDiscoveryQueue` / `waitForModel` readiness mechanism.
-- **What the patch does:** a real ACP session's `session/new` config options
-  and `config_option_update` become more authoritative than the disposable
-  temp-directory probe for `listModels` / `resolveModelInfo`. This is required
-  because OpenCode exposes a workspace-scoped provider catalog and its probe
-  can see only the fallback `opencode/*` catalog.
+  dsh-acp-adapter-04-questions` on branch `fix/opencode-questions-0.4`.
+  It is based on the current fork main (`a81e8696`) and carries both the
+  observed live workspace catalog (`e4f57c4a`, formatted in `aafad0b2`, merged
+  by PR #1) and the managed OpenCode question relay (`24033af7`, merged by
+  PR #2). The older `dsh-acp-adapter-04-live-catalog` worktree is superseded.
+- **Live workspace catalog patch:** a real ACP session's `session/new` config
+  options and `config_option_update` become more authoritative than the
+  disposable temp-directory probe for `listModels` / `resolveModelInfo`. This
+  is required because OpenCode exposes a workspace-scoped provider catalog and
+  its probe can see only the fallback `opencode/*` catalog. The 0.4
+  `ModelDiscoveryQueue` / `waitForModel` readiness mechanism is preserved.
+- **Managed OpenCode question relay:** a verified `question` from a managed
+  OpenCode child stays pending, is delivered to the tree root as a native
+  subagent message with an opaque request ID, and is answered once through
+  `answer_acp_question`. The root may answer from context or ask the owner
+  first; permissions and ordinary non-managed questions keep the native path.
+  The relay uses generic DSH `ctx.agents` / `ctx.subagents`, not
+  `@sshirkit/dsh-orchestrator`. If `session-dispatcher` tool mask is enabled,
+  add `answer_acp_question` to its allowed list.
 - **Build:** use the project-pinned Node `24.22.3` (the system Node may be
   newer and fail the engines check), run `pnpm install --frozen-lockfile`,
   tests, `pnpm build`, and `pnpm verify`.
 - **Install the fork's runtime patch:** after building the tagged worktree,
-  copy these three files into the profile's
-  `node_modules/@zaimokuza/dsh-acp-adapter/lib/host/composition/`:
-  `llm-stub.js`, `profile-models.js`, `profile-adapter.js`. Reload the plugin
-  with `plugin_manager` `set_bundle` false/true; if the running host cached an
-  old module path, fully restart DSH. Do not hand-edit these files as a
-  permanent source: the worktree above is the source.
+  copy the changed runtime files from `lib/` into the profile's
+  `node_modules/@zaimokuza/dsh-acp-adapter/lib/` (live-catalog trio plus the
+  relay's `host/composition`, `domain/policy`, `client/data/feedback` and
+  rebuilt `client.js` files). Do not hand-edit these files as a permanent
+  source: the worktree above is the source. Reload the plugin with
+  `plugin_manager` `set_bundle` false/true only when no sessions are active;
+  ACP restart requires all DSH sessions stopped and separate user approval.
 - **After a DSH/adapter upgrade:** install the release matching the DSH
-  runtime first (`engines.dsh` must match), then port this small patch onto the
-  new upstream tag in a fresh worktree and rebuild. A DSH upgrade reinstalls
-  the registry package and overwrites an in-place fork. Do not run the old
-  0.3.0-rc.5.1 adapter on DSH 0.4.x.
+  runtime first (`engines.dsh` must match), then port both local patches
+  (live catalog and question relay) onto the new upstream tag in a fresh
+  worktree and rebuild. A DSH upgrade reinstalls the registry package and
+  overwrites an in-place fork. Do not run the old 0.3.0-rc.5.1 adapter on DSH
+  0.4.x. The old probe-recovery commit `7f3414a9` is deliberately not ported:
+  DSH 0.4 already publishes catalog changes with `llm/models-updated` via
+  `onModelsChanged`.
 - **Historical 0.3 patch:** the earlier `fix/provider-readiness-rc51` /
   `2a8da72` worktree was a 0.3.0-rc5.1 line; its live-catalog idea was carried
   into `e4f57c4a` and the old worktree was removed.
